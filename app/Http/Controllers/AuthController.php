@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Models\Pendaftaran;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Laravel\Socialite\Facades\Socialite;
+use App\Support\FonnteToken;
+use App\Support\PmbSettings;
+use App\Models\Pendaftaran;
 
 class AuthController extends Controller
 {
@@ -20,29 +23,105 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
+        $data = $request->validate([
+            'identifier' => ['required', 'string', 'max:255'],
+            'registration_number' => ['required', 'string', 'max:64'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            if (Auth::user()->role === 'admin') {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+        $number = strtoupper($data['registration_number']);
+        $user = $this->matchingApplicants($data['identifier'])->first(
+            fn (User $user) => hash_equals($this->loginNumber($user), $number)
+        );
 
-                return back()->withErrors([
-                    'email' => 'Akses ditolak. Administrator hanya dapat login melalui halaman khusus Admin.',
-                ])->onlyInput('email');
-            }
-
-            $request->session()->regenerate();
-            return redirect()->intended('/dashboard');
+        if (!$user) {
+            return back()->withErrors([
+                'identifier' => 'Email, nomor HP, atau Nomor Registrasi tidak cocok.',
+            ])->onlyInput('identifier');
         }
 
-        return back()->withErrors([
-            'email' => 'Kredensial yang diberikan tidak cocok dengan data kami.',
-        ])->onlyInput('email');
+        Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('dashboard'));
+    }
+
+    public function resendRegistrationNumber(Request $request)
+    {
+        $data = $request->validate(['identifier' => ['required', 'string', 'max:255']]);
+        $applicants = $this->matchingApplicants($data['identifier']);
+
+        if ($applicants->count() === 1) {
+            $this->sendRegistrationNumber($applicants->first());
+        }
+
+        return redirect()->route('login')->withInput($data)->with(
+            'status',
+            'Jika akun dapat ditemukan dan layanan WhatsApp aktif, Nomor Registrasi akan dikirim ke nomor yang terdaftar. Gunakan email untuk kirim ulang jika nomor HP dipakai lebih dari satu pendaftar.'
+        );
+    }
+
+    private function matchingApplicants(string $identifier)
+    {
+        $phone = $this->normalizePhone($identifier);
+        $query = User::with('pendaftaran')->where('role', '!=', 'admin')->has('pendaftaran');
+
+        if ($phone) {
+            $local = '0' . substr($phone, 2);
+            $query->whereIn('no_hp', [$phone, '+' . $phone, $local, $identifier]);
+        } else {
+            $query->where('email', $identifier);
+        }
+
+        return $query->get();
+    }
+
+    private function loginNumber(User $user): string
+    {
+        $number = $user->pendaftaran->no_pendaftaran;
+
+        if (preg_match('/^PMB-\d{4}-\d+$/', $number)) {
+            return 'PMB-' . strtoupper(substr(hash_hmac('sha256', $number, config('app.key')), 0, 16));
+        }
+
+        return $number;
+    }
+
+    private function normalizePhone(string $phone): ?string
+    {
+        $phone = preg_replace('/[\s().-]+/', '', $phone);
+
+        if (!preg_match('/^(?:0|\+?62)(8[0-9]{8,12})$/', $phone, $matches)) {
+            return null;
+        }
+
+        return '62' . $matches[1];
+    }
+
+    private function sendRegistrationNumber(User $user): bool
+    {
+        $phone = $this->normalizePhone($user->no_hp ?? '');
+        $token = FonnteToken::current();
+
+        if (!$phone || !$token) {
+            return false;
+        }
+
+        try {
+            $response = Http::asForm()
+                ->withHeaders(['Authorization' => $token])
+                ->connectTimeout(3)
+                ->timeout(8)
+                ->post('https://api.fonnte.com/send', [
+                    'target' => $phone,
+                    'countryCode' => '0',
+                    'message' => "PMB STIT Mambaul Hikmah\nNomor Registrasi: " . $this->loginNumber($user)
+                        . "\nGunakan bersama email atau nomor HP untuk masuk. Simpan nomor ini dan jangan bagikan kepada orang lain.",
+                ]);
+
+            return $response->successful() && $response->json('status') === true;
+        } catch (ConnectionException) {
+            return false;
+        }
     }
 
     public function showAdminLogin()
@@ -79,103 +158,75 @@ class AuthController extends Controller
 
     public function showRegister()
     {
-        return view('auth.register');
+        $year = PmbSettings::activeYear();
+
+        return view('auth.register', ['programAvailability' => PmbSettings::prodi($year), 'periodYear' => $year]);
     }
 
     public function register(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
+            'period_year' => ['sometimes', 'required', 'integer'],
             'nama_lengkap' => ['required', 'string', 'max:255'],
-            'nik' => ['required', 'string', 'size:16', 'unique:users,nik'],
+            'nik' => ['bail', 'required', 'string', 'regex:/^[0-9]{16}$/D', 'unique:users,nik'],
+            'jenis_kelamin' => ['required', 'in:L,P'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'no_hp' => ['required', 'string', 'max:15'],
-            'kategori' => ['required', 'in:umum,santri'],
-            'prodi' => ['required', 'string'],
-            'password' => ['required', 'confirmed', 'min:8'],
+            'no_hp' => ['bail', 'required', 'string', 'max:24', function ($attribute, $value, $fail) {
+                if (!$this->normalizePhone($value)) {
+                    $fail('Masukkan nomor WhatsApp Indonesia yang valid, misalnya 081234567890.');
+                }
+            }],
+            'kategori' => ['required', Rule::in(array_keys(User::KATEGORI_PENDAFTAR))],
+            'prodi' => ['required', Rule::in(array_keys(Pendaftaran::PRODI))],
+            'terms' => ['accepted'],
+            'data_accurate' => ['accepted'],
+            'selection_agreement' => ['accepted'],
+        ], [
+            'nik.required' => 'NIK wajib diisi.',
+            'nik.regex' => 'Masukkan NIK 16 digit sesuai KTP atau Kartu Keluarga.',
+            'nik.unique' => 'NIK sudah terdaftar.',
+            'email.unique' => 'Email sudah terdaftar. Silakan masuk atau kirim ulang Nomor Registrasi.',
+            'accepted' => 'Centang seluruh persetujuan untuk menyelesaikan pendaftaran.',
         ]);
 
-        $user = User::create([
-            'name' => $request->nama_lengkap,
-            'email' => $request->email,
-            'nik' => $request->nik,
-            'no_hp' => $request->no_hp,
-            'kategori' => $request->kategori,
-            'password' => Hash::make($request->password),
-            'role' => 'calon_mahasiswa',
-        ]);
-
-        Pendaftaran::create([
-            'user_id' => $user->id,
-            'no_pendaftaran' => 'PMB-' . date('Y') . '-' . str_pad($user->id, 3, '0', STR_PAD_LEFT),
-            'prodi' => $request->prodi,
-            'gelombang' => '1',
-            'is_profile_complete' => false,
-            'is_document_uploaded' => false,
-            'is_payment_uploaded' => false,
-            'status_kelulusan' => 'pending',
-        ]);
-
-        Auth::login($user);
-
-        return redirect('/dashboard');
-    }
-
-    public function redirectToGoogle()
-    {
-        return Socialite::driver('google')->redirect();
-    }
-
-    public function handleGoogleCallback(Request $request)
-    {
-        try {
-            $googleUser = Socialite::driver('google')->user();
-        } catch (\Exception $e) {
-            return redirect()->route('login')->withErrors([
-                'email' => 'Gagal melakukan otentikasi dengan Google. Silakan coba lagi.',
-            ]);
-        }
-
-        $user = User::where('google_id', $googleUser->getId())->first();
-
-        if (!$user) {
-            $user = User::where('email', $googleUser->getEmail())->first();
-
-            if ($user) {
-                $user->update([
-                    'google_id' => $googleUser->getId(),
-                ]);
-            } else {
-                $user = User::create([
-                    'name' => $googleUser->getName() ?? $googleUser->getNickname() ?? 'Pengguna Google',
-                    'email' => $googleUser->getEmail(),
-                    'google_id' => $googleUser->getId(),
-                    'role' => 'calon_mahasiswa',
-                    'password' => Hash::make(Str::random(24)),
-                ]);
-
-                Pendaftaran::create([
-                    'user_id' => $user->id,
-                    'no_pendaftaran' => 'PMB-' . date('Y') . '-' . str_pad($user->id, 3, '0', STR_PAD_LEFT),
-                    'prodi' => 'pai',
-                    'gelombang' => '1',
-                    'is_profile_complete' => false,
-                    'is_document_uploaded' => false,
-                    'is_payment_uploaded' => false,
-                    'status_kelulusan' => 'pending',
+        $user = DB::transaction(function () use ($data) {
+            $year = PmbSettings::activeYear(lock: true);
+            if ((int) ($data['period_year'] ?? $year) !== $year) {
+                throw ValidationException::withMessages([
+                    'period_year' => 'Periode pendaftaran sudah berubah. Periksa tahun periode dan kirim kembali.',
                 ]);
             }
-        }
 
-        Auth::login($user);
-        $request->session()->regenerate();
+            PmbSettings::reserveProdi($data['prodi'], $year);
 
-        // Cek apakah pengguna sudah melakukan pembayaran pendaftaran dan diverifikasi
-        $pembayaran = $user->pembayarans()->where('jenis_pembayaran', 'pendaftaran')->latest()->first();
-        if (!$pembayaran || $pembayaran->status !== 'valid') {
-            return redirect()->route('pembayaran.awal');
-        }
+            $user = User::create([
+                'name' => $data['nama_lengkap'],
+                'nik' => $data['nik'],
+                'email' => $data['email'],
+                'no_hp' => $this->normalizePhone($data['no_hp']),
+                'kategori' => $data['kategori'],
+                'jenis_kelamin' => $data['jenis_kelamin'],
+                'role' => 'calon_mahasiswa',
+            ]);
 
-        return redirect()->intended('/dashboard');
+            $user->setRelation('pendaftaran', $user->pendaftaran()->create([
+                'period_year' => $year,
+                'no_pendaftaran' => 'PMB-' . $year . '-R' . strtoupper(bin2hex(random_bytes(8))),
+                'prodi' => $data['prodi'],
+                'gelombang' => '1',
+            ]));
+
+            return $user;
+        }, 3);
+
+        $sent = $this->sendRegistrationNumber($user);
+
+        return redirect()->route('login')->withInput(['identifier' => $user->email])->with(
+            'status',
+            $sent
+                ? 'Pendaftaran berhasil. Permintaan pengiriman Nomor Registrasi diterima Fonnte. Periksa pesan WhatsApp Anda.'
+                : 'Pendaftaran berhasil. Nomor Registrasi belum dapat dikirim. Gunakan Kirim ulang Nomor Registrasi saat layanan WhatsApp tersedia.'
+        );
     }
 
     public function logout(Request $request)

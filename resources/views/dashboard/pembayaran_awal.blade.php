@@ -460,6 +460,13 @@
             <p class="pay-subtitle">Selesaikan pembayaran pendaftaran untuk melanjutkan ke dashboard PMB.</p>
         </div>
 
+        @if (filled($schedule))
+            <section class="card rounded-2xl mb-4">
+                <h2 class="text-h3 mb-2">Jadwal Tes Pendaftar</h2>
+                <p class="text-body-sm whitespace-pre-line break-words">{{ $schedule }}</p>
+            </section>
+        @endif
+
         <div class="pay-card">
 
             {{-- Success alert --}}

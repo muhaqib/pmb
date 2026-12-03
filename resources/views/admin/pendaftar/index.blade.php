@@ -6,20 +6,28 @@
 <div class="mb-8 animate-fade-in flex flex-col md:flex-row md:items-end justify-between gap-4">
     <div>
         <h2 class="text-h2 text-on-surface" style="font-size: 28px;">Data Pendaftar</h2>
-        <p class="text-body-md text-secondary mt-1">Kelola data calon mahasiswa baru.</p>
     </div>
-    <div>
-        <a href="{{ route('admin.pendaftar.export', request()->all()) }}" class="btn btn-primary bg-success hover:bg-success-light border-none">
-            <span class="material-symbols-outlined">download</span> Unduh Data
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ route('admin.pendaftar.export') }}" class="btn btn-primary bg-success hover:bg-success-light border-none">
+            <span class="material-symbols-outlined">download</span> Ekspor Excel Lengkap
         </a>
+        <a href="{{ route('admin.pendaftar.export-pdf') }}" class="btn btn-secondary" target="_blank" rel="noopener">Pratinjau PDF Data Awal</a>
     </div>
 </div>
 
+<nav class="mb-5 flex flex-wrap gap-2" aria-label="Daftar hasil seleksi">
+    @foreach (['' => 'Semua', 'pending' => 'Menunggu Hasil', 'lulus' => 'Lulus', 'tidak_lulus' => 'Tidak Lulus'] as $status => $label)
+        <a href="{{ route('admin.pendaftar.index', array_merge(request()->only(['search', 'prodi', 'kategori']), ['status_kelulusan' => $status])) }}"
+           class="btn btn-sm {{ request('status_kelulusan', '') === $status ? 'btn-primary' : 'btn-secondary' }}">{{ $label }}</a>
+    @endforeach
+</nav>
+
 <div class="card rounded-2xl animate-fade-in">
-    {{-- Filters --}}
-    <form action="{{ route('admin.pendaftar.index') }}" method="GET" class="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-surface-low p-4 rounded-xl">
+    <details class="mb-5 bg-surface-low rounded-xl p-4" @if(request()->filled('search') || request()->filled('prodi') || request()->filled('kategori')) open @endif>
+        <summary class="font-semibold cursor-pointer">Cari dan Filter Pendaftar</summary>
+    <form action="{{ route('admin.pendaftar.index') }}" method="GET" class="mt-4 grid grid-cols-1 lg:grid-cols-4 gap-4">
         <div>
-            <label class="text-label-sm text-on-surface-variant block mb-1">Cari Nama/NIK/No.Daftar</label>
+            <label class="text-label-sm text-on-surface-variant block mb-1">Cari Nama, Email, atau Nomor Peserta</label>
             <input type="text" name="search" class="form-input text-sm" placeholder="Ketik kata kunci..." value="{{ request('search') }}">
         </div>
         <div>
@@ -30,21 +38,14 @@
                 <option value="pba" {{ request('prodi') == 'pba' ? 'selected' : '' }}>PBA</option>
             </select>
         </div>
-        <div>
-            <label class="text-label-sm text-on-surface-variant block mb-1">Status Kelulusan</label>
-            <select name="status_kelulusan" class="form-input form-select text-sm">
-                <option value="">Semua Status</option>
-                <option value="pending" {{ request('status_kelulusan') == 'pending' ? 'selected' : '' }}>Pending</option>
-                <option value="lulus" {{ request('status_kelulusan') == 'lulus' ? 'selected' : '' }}>Lulus</option>
-                <option value="tidak_lulus" {{ request('status_kelulusan') == 'tidak_lulus' ? 'selected' : '' }}>Tidak Lulus</option>
-            </select>
-        </div>
+        <input type="hidden" name="status_kelulusan" value="{{ request('status_kelulusan') }}">
         <div>
             <label class="text-label-sm text-on-surface-variant block mb-1">Kategori</label>
             <select name="kategori" class="form-input form-select text-sm">
                 <option value="">Semua Kategori</option>
-                <option value="umum" {{ request('kategori') == 'umum' ? 'selected' : '' }}>Umum</option>
-                <option value="santri" {{ request('kategori') == 'santri' ? 'selected' : '' }}>Santri</option>
+                @foreach (\App\Models\User::KATEGORI_PENDAFTAR as $key => $label)
+                    <option value="{{ $key }}" @selected(request('kategori') == $key)>{{ $label }}</option>
+                @endforeach
             </select>
         </div>
         <div class="flex items-end">
@@ -53,69 +54,58 @@
             </button>
         </div>
     </form>
+    </details>
 
-    {{-- Data Table --}}
-    <div class="overflow-x-auto">
-        <table class="data-table">
-            <thead>
+    <table class="data-table pendaftar-compact">
+        <colgroup>
+            <col style="width: 36%">
+            <col style="width: 12%">
+            <col style="width: 17%">
+            <col style="width: 17%">
+            <col style="width: 18%">
+        </colgroup>
+        <thead>
+            <tr>
+                <th scope="col">Nama</th>
+                <th scope="col">Prodi</th>
+                <th scope="col"><span class="hidden sm:inline">Pembayaran</span><span class="sm:hidden">Bayar</span></th>
+                <th scope="col"><span class="hidden sm:inline">Status </span>Berkas</th>
+                <th scope="col"><span class="hidden sm:inline">Status </span>Kelulusan</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($pendaftar as $p)
                 <tr>
-                    <th>No Pendaftaran</th>
-                    <th>Nama & NIK</th>
-                    <th>Prodi</th>
-                    <th>Status Berkas</th>
-                    <th>Status Kelulusan</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($pendaftar as $p)
-                <tr>
-                    <td class="font-bold text-primary">{{ $p->no_pendaftaran }}</td>
                     <td>
-                        <p class="text-label-md text-on-surface">{{ $p->user->name }}</p>
-                        <p class="text-label-sm text-on-surface-variant">{{ $p->user->nik ?? '-' }}</p>
+                        <a class="block truncate font-semibold text-primary hover:underline"
+                           href="{{ route('admin.pendaftar.show', $p) }}" title="{{ $p->user->name }}">
+                            {{ $p->user->name }}
+                        </a>
                     </td>
-                    <td><span class="chip chip-info">{{ strtoupper($p->prodi) }}</span></td>
+                    <td>{{ strtoupper($p->prodi) }}</td>
                     <td>
-                        <div class="flex gap-1">
-                            <span class="material-symbols-outlined text-sm {{ $p->is_profile_complete ? 'text-success icon-filled' : 'text-outline-variant' }}" title="Profil">person</span>
-                            <span class="material-symbols-outlined text-sm {{ $p->is_document_uploaded ? 'text-success icon-filled' : 'text-outline-variant' }}" title="Dokumen">folder</span>
-                            <span class="material-symbols-outlined text-sm {{ $p->is_payment_uploaded ? 'text-success icon-filled' : 'text-outline-variant' }}" title="Pembayaran">payments</span>
-                        </div>
-                    </td>
-                    <td>
-                        @if($p->status_kelulusan == 'lulus')
-                            <span class="chip chip-success">Lulus</span>
-                        @elseif($p->status_kelulusan == 'tidak_lulus')
-                            <span class="chip chip-error">Tidak Lulus</span>
+                        @if ($bayar = $p->user->pembayaranPendaftaran)
+                            @include('admin.pembayaran.actions', ['iconOnly' => true, 'compactId' => 'bayar-' . $p->id])
                         @else
-                            <span class="chip chip-warning">Pending</span>
+                            <span class="material-symbols-outlined text-on-surface-variant" title="Belum ada pembayaran" role="img" aria-label="Belum ada pembayaran">schedule</span>
                         @endif
                     </td>
                     <td>
-                        <div class="flex items-center gap-1.5">
-                            <a href="{{ route('admin.pendaftar.show', $p->id) }}" class="btn btn-sm btn-secondary text-xs">
-                                <span class="material-symbols-outlined text-sm">visibility</span> Detail
-                            </a>
-                            <form action="{{ route('admin.pendaftar.destroy', $p->id) }}" method="POST" class="inline-block" onsubmit="return confirm('Apakah Anda yakin ingin menghapus SELURUH data pendaftar ini ({{ $p->user->name ?? $p->no_pendaftaran }})? Data yang dihapus tidak dapat dikembalikan.')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger text-xs hover:bg-error/90">
-                                    <span class="material-symbols-outlined text-sm">delete</span> Hapus
-                                </button>
-                            </form>
-                        </div>
+                        @include('admin.pendaftar.berkas-actions', ['pendaftaran' => $p, 'compactId' => 'berkas-' . $p->id])
+                    </td>
+                    <td>
+                        @if ($p->siakad_synced_at)
+                            <span class="chip chip-success">Terkirim ke SIAKAD</span>
+                        @endif
+                        @include('admin.pendaftar.kelulusan-actions', ['pendaftaran' => $p, 'iconOnly' => true, 'compactId' => 'lulus-' . $p->id])
                     </td>
                 </tr>
-                @empty
-                <tr>
-                    <td colspan="6" class="text-center py-8 text-on-surface-variant">Tidak ada data pendaftar.</td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    
+            @empty
+                <tr><td colspan="5" class="text-center py-8 text-on-surface-variant">Tidak ada data pendaftar.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
     <div class="mt-6">
         {{ $pendaftar->links() }}
     </div>

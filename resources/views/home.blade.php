@@ -18,7 +18,7 @@
         <div class="flex-1 text-center md:text-left animate-fade-in">
             <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/8 text-primary text-label-sm mb-6 border border-primary/15">
                 <span class="material-symbols-outlined text-base icon-filled">stars</span>
-                Penerimaan Mahasiswa Baru {{ date('Y') }}/{{ date('Y')+1 }}
+                Penerimaan Mahasiswa Baru {{ $periodYear }}/{{ $periodYear + 1 }}
             </span>
 
             <h1 class="text-h1 text-on-surface mb-6" id="hero-heading">
@@ -228,7 +228,7 @@
                 </div>
                 <div>
                     <h4 class="text-label-md text-on-surface mb-1">Gelombang 1</h4>
-                    <p class="text-label-sm text-on-surface-variant">5 Mei  - 30 Juni {{ date('Y') }}</p>
+                    <p class="text-label-sm text-on-surface-variant">5 Mei  - 30 Juni {{ $periodYear }}</p>
                 </div>
                 <div class="h-1 bg-primary w-full rounded-full"></div>
             </div>
@@ -241,7 +241,7 @@
                 </div>
                 <div>
                     <h4 class="text-label-md text-on-surface mb-1">Gelombang 2</h4>
-                    <p class="text-label-sm text-on-surface-variant">1 Juli - 30 Agustus {{ date('Y') }}</p>
+                    <p class="text-label-sm text-on-surface-variant">1 Juli - 30 Agustus {{ $periodYear }}</p>
                 </div>
                 <div class="h-1 bg-outline-variant w-full rounded-full"></div>
             </div>

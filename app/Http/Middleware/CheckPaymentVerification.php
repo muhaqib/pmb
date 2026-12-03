@@ -24,7 +24,7 @@ class CheckPaymentVerification
         }
 
         // Check if user has a valid registration payment
-        $pembayaran = $user->pembayarans()->where('jenis_pembayaran', 'pendaftaran')->latest()->first();
+        $pembayaran = $user->pembayaranPendaftaran;
         
         if (!$pembayaran || $pembayaran->status !== 'valid') {
             // Redirect to the initial payment page if the user doesn't have a valid payment

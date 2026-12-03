@@ -87,7 +87,7 @@
 
     {{-- Payments Table --}}
     <div class="overflow-x-auto">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
             <thead>
                 <tr>
                     <th>Pendaftar & No.Reg</th>
@@ -101,22 +101,22 @@
             <tbody>
                 @forelse($pembayarans as $bayar)
                 <tr>
-                    <td>
+                    <td data-label="Pendaftar">
                         <p class="text-label-md text-on-surface font-bold">{{ $bayar->user->name ?? 'User Terhapus' }}</p>
-                        <p class="text-label-sm text-primary">{{ $bayar->user->pendaftaran->no_pendaftaran ?? '-' }}</p>
+                        <p class="text-label-sm text-primary">{{ $bayar->user->pendaftaran->nomor_peserta ?? '-' }}</p>
                         <p class="text-xs text-on-surface-variant">{{ $bayar->user->no_hp ?? '-' }}</p>
                     </td>
-                    <td>
+                    <td data-label="Jenis Pembayaran">
                         <span class="chip chip-secondary text-xs uppercase">
                             {{ str_replace('_', ' ', $bayar->jenis_pembayaran) }}
                         </span>
                     </td>
-                    <td>
+                    <td data-label="Jumlah">
                         <span class="font-bold text-on-surface text-sm">
                             Rp {{ number_format($bayar->jumlah, 0, ',', '.') }}
                         </span>
                     </td>
-                    <td>
+                    <td data-label="Bukti Transfer">
                         @if($bayar->bukti_path)
                             <a href="{{ asset($bayar->bukti_path) }}" target="_blank" class="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline bg-primary/10 px-2.5 py-1.5 rounded-lg border border-primary/20">
                                 <span class="material-symbols-outlined text-base">visibility</span> Lihat Bukti
@@ -125,7 +125,7 @@
                             <span class="text-xs text-on-surface-variant italic">Belum Upload</span>
                         @endif
                     </td>
-                    <td>
+                    <td data-label="Status">
                         @if($bayar->status == 'valid')
                             <span class="chip chip-success">Valid</span>
                         @elseif($bayar->status == 'ditolak')
@@ -136,34 +136,9 @@
                             <span class="chip chip-info">Belum Bayar</span>
                         @endif
                     </td>
-                    <td class="text-center">
+                    <td data-label="Aksi" class="text-center">
                         <div class="flex items-center justify-center gap-2">
-                            {{-- Quick 1-Click Valid Button --}}
-                            @if($bayar->status !== 'valid')
-                                <form action="{{ route('admin.pembayaran.update-status', $bayar->id) }}" method="POST" class="inline-block">
-                                    @csrf
-                                    <input type="hidden" name="status" value="valid">
-                                    <button type="submit" class="btn btn-sm btn-primary bg-emerald-600 hover:bg-emerald-500 text-white border-none shadow-sm flex items-center gap-1" title="Setujui dan ubah status menjadi Valid">
-                                        <span class="material-symbols-outlined text-sm">check_circle</span>
-                                        Set Valid
-                                    </button>
-                                </form>
-                            @else
-                                <span class="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full font-semibold">
-                                    <span class="material-symbols-outlined text-sm">done_all</span> Terverifikasi
-                                </span>
-                            @endif
-
-                            {{-- Status Change Dropdown / Action Form --}}
-                            <form action="{{ route('admin.pembayaran.update-status', $bayar->id) }}" method="POST" class="inline-block">
-                                @csrf
-                                <select name="status" class="form-input form-select text-xs py-1.5 px-2 bg-surface-lowest border-outline-variant rounded-lg" onchange="this.form.submit()">
-                                    <option value="" disabled selected>Ubah...</option>
-                                    <option value="valid" {{ $bayar->status == 'valid' ? 'selected' : '' }}>Valid</option>
-                                    <option value="pending" {{ $bayar->status == 'pending' ? 'selected' : '' }}>Pending</option>
-                                    <option value="ditolak" {{ $bayar->status == 'ditolak' ? 'selected' : '' }}>Ditolak</option>
-                                </select>
-                            </form>
+                            @include('admin.pembayaran.actions')
 
                             @if($bayar->user && $bayar->user->pendaftaran)
                                 <a href="{{ route('admin.pendaftar.show', $bayar->user->pendaftaran->id) }}" class="btn btn-sm btn-secondary text-xs" title="Lihat Detail Pendaftar">

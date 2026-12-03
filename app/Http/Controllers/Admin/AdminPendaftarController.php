@@ -4,49 +4,86 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pendaftaran;
-use App\Models\Dokumen;
-use App\Models\Pembayaran;
+use App\Support\XlsxExport;
+use App\Support\PmbSettings;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use App\Models\User;
 
 class AdminPendaftarController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Pendaftaran::with(['user', 'user.biodata']);
+        $query = $this->filteredApplicants($request)
+            ->with(['user.pembayaranPendaftaran']);
+        $query->when($request->filled('status_kelulusan'), fn (Builder $query) =>
+            $query->where('status_kelulusan', $request->string('status_kelulusan')->toString())
+        );
 
-        // Filters
-        if ($request->has('prodi') && $request->prodi != '') {
-            $query->where('prodi', $request->prodi);
-        }
-
-        if ($request->has('status_kelulusan') && $request->status_kelulusan != '') {
-            $query->where('status_kelulusan', $request->status_kelulusan);
-        }
-
-        if ($request->has('kategori') && $request->kategori != '') {
-            $query->whereHas('user', function($q) use ($request) {
-                $q->where('kategori', $request->kategori);
-            });
-        }
-
-        if ($request->has('search') && $request->search != '') {
-            $search = $request->search;
-            $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%");
-            })->orWhere('no_pendaftaran', 'like', "%{$search}%");
-        }
-
-        $pendaftar = $query->latest()->paginate(10);
+        $pendaftar = $query->latest()->paginate(10)->withQueryString();
 
         return view('admin.pendaftar.index', compact('pendaftar'));
     }
 
+    private function filteredApplicants(Request $request): Builder
+    {
+        $query = Pendaftaran::forPeriod(PmbSettings::adminYear());
+        if ($request->filled('prodi')) {
+            $query->where('prodi', $request->string('prodi')->toString());
+        }
+        if ($request->filled('kategori')) {
+            $query->whereHas('user', fn (Builder $user) =>
+                $user->where('kategori', $request->string('kategori')->toString())
+            );
+        }
+        if ($request->filled('search')) {
+            $search = $request->string('search')->trim()->toString();
+            $term = '%' . $search . '%';
+            $query->where(fn (Builder $query) => $query
+                ->cariNomorPeserta($search)
+                ->orWhereHas('user', fn (Builder $user) => $user
+                    ->where('name', 'like', $term)
+                    ->orWhere('nik', 'like', $term)
+                    ->orWhere('email', 'like', $term)
+                    ->orWhere('no_hp', 'like', $term)
+                )
+            );
+        }
+
+        return $query;
+    }
+
+    public function berkas(Request $request)
+    {
+        $pendaftar = $this->filteredApplicants($request)->with('user')->latest()->paginate(12)->withQueryString();
+
+        return view('admin.pendaftar.berkas', compact('pendaftar'));
+    }
+
     public function show($id)
     {
-        $pendaftaran = Pendaftaran::with(['user.biodata', 'user.dokumens', 'user.pembayarans'])->findOrFail($id);
+        $pendaftaran = Pendaftaran::forPeriod(PmbSettings::adminYear())->with(['user.pembayarans', 'dataMahasiswa'])->findOrFail($id);
         
         return view('admin.pendaftar.show', compact('pendaftaran'));
+    }
+
+    public function setBerkas(Request $request, $id)
+    {
+        $data = $request->validate([
+            'status_berkas' => ['required', Rule::in(array_keys(Pendaftaran::STATUS_BERKAS))],
+        ]);
+
+        if ($data['status_berkas'] === 'ditolak') {
+            $data['berkas_dikonfirmasi_at'] = null;
+        }
+
+        Pendaftaran::forPeriod(PmbSettings::adminYear())->findOrFail($id)->update($data);
+
+        return back()->with('success', 'Status berkas Google Form berhasil diperbarui.');
     }
 
     public function setKelulusan(Request $request, $id)
@@ -55,7 +92,7 @@ class AdminPendaftarController extends Controller
             'status_kelulusan' => 'required|in:pending,lulus,tidak_lulus'
         ]);
 
-        $pendaftaran = Pendaftaran::findOrFail($id);
+        $pendaftaran = Pendaftaran::forPeriod(PmbSettings::adminYear())->findOrFail($id);
         $pendaftaran->status_kelulusan = $request->status_kelulusan;
         $pendaftaran->save();
 
@@ -64,204 +101,103 @@ class AdminPendaftarController extends Controller
 
     public function edit($id)
     {
-        $pendaftaran = Pendaftaran::with(['user.biodata'])->findOrFail($id);
+        $pendaftaran = Pendaftaran::forPeriod(PmbSettings::adminYear())->with('user')->findOrFail($id);
         $user = $pendaftaran->user;
-        $biodata = $user->biodata;
-        
-        return view('admin.pendaftar.edit', compact('pendaftaran', 'user', 'biodata'));
+        return view('admin.pendaftar.edit', compact('pendaftaran', 'user'));
     }
 
     public function update(Request $request, $id)
     {
-        $pendaftaran = Pendaftaran::findOrFail($id);
+        $pendaftaran = Pendaftaran::forPeriod(PmbSettings::adminYear())->with('user')->findOrFail($id);
         $user = $pendaftaran->user;
-
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'nik' => 'required|string|max:16|unique:users,nik,' . $user->id,
-            'kategori' => 'required|in:umum,santri',
-            'no_hp' => 'required|string|max:15',
-            'prodi' => 'required|string',
-            'gelombang' => 'required|string',
-            'tempat_lahir' => 'required|string|max:255',
-            'tanggal_lahir' => 'required|date',
-            'jenis_kelamin' => 'required|in:L,P',
-            'agama' => 'required|string|max:50',
-            'alamat' => 'required|string',
-            'jenjang_pendidikan' => 'required|string',
-            'nama_sekolah' => 'required|string|max:255',
-            'tahun_lulus' => 'required|integer',
-            'nama_ayah' => 'required|string|max:255',
-            'pekerjaan_ayah' => 'required|string|max:255',
-            'nama_ibu' => 'required|string|max:255',
-            'pekerjaan_ibu' => 'required|string|max:255',
-            'nama_wali' => 'nullable|string|max:255',
-            'pekerjaan_wali' => 'nullable|string|max:255',
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'nik' => ['nullable', 'digits:16', Rule::unique('users')->ignore($user)],
+            'jenis_kelamin' => ['nullable', 'in:L,P'],
+            'no_hp' => ['nullable', 'string', 'max:15'],
+            'kategori' => ['required', Rule::in(array_keys(User::KATEGORI_PENDAFTAR))],
+            'prodi' => ['required', Rule::in(array_keys(Pendaftaran::PRODI))],
+            'gelombang' => ['required', 'string', 'max:255'],
         ]);
 
-        $user->update([
-            'name' => $request->name,
-            'nik' => $request->nik,
-            'no_hp' => $request->no_hp,
-            'kategori' => $request->kategori,
-        ]);
-
-        $user->biodata()->updateOrCreate(
-            ['user_id' => $user->id],
-            [
-                'tempat_lahir' => $request->tempat_lahir,
-                'tanggal_lahir' => $request->tanggal_lahir,
-                'jenis_kelamin' => $request->jenis_kelamin,
-                'agama' => $request->agama,
-                'alamat' => $request->alamat,
-                'jenjang_pendidikan' => $request->jenjang_pendidikan,
-                'nama_sekolah' => $request->nama_sekolah,
-                'tahun_lulus' => $request->tahun_lulus,
-                'nisn' => $request->nisn,
-                'nama_ayah' => $request->nama_ayah,
-                'pekerjaan_ayah' => $request->pekerjaan_ayah,
-                'nama_ibu' => $request->nama_ibu,
-                'pekerjaan_ibu' => $request->pekerjaan_ibu,
-                'nama_wali' => $request->nama_wali,
-                'pekerjaan_wali' => $request->pekerjaan_wali,
-            ]
-        );
-
-        $pendaftaran->update([
-            'prodi' => $request->prodi,
-            'gelombang' => $request->gelombang,
-        ]);
+        DB::transaction(function () use ($data, $user, $id, $pendaftaran) {
+            $pendaftaran = Pendaftaran::forPeriod($pendaftaran->period_year)->lockForUpdate()->findOrFail($id);
+            if ($pendaftaran->prodi !== $data['prodi']) {
+                PmbSettings::reserveProdi($data['prodi'], $pendaftaran->period_year);
+            }
+            $user->update(Arr::except($data, ['prodi', 'gelombang']));
+            $pendaftaran->update(Arr::only($data, ['prodi', 'gelombang']));
+        }, 3);
 
         return redirect()->route('admin.pendaftar.show', $id)->with('success', 'Data pendaftar berhasil diperbarui.');
     }
 
-    public function verifikasiDokumen(Request $request, $id)
-    {
-        $request->validate([
-            'status' => 'required|in:pending,valid,ditolak'
-        ]);
-
-        $dokumen = Dokumen::findOrFail($id);
-        $dokumen->status = $request->status;
-        $dokumen->save();
-
-        return back()->with('success', 'Status dokumen berhasil diperbarui.');
-    }
-
-    public function verifikasiPembayaran(Request $request, $id)
-    {
-        $request->validate([
-            'status' => 'required|in:pending,valid,ditolak'
-        ]);
-
-        $pembayaran = Pembayaran::findOrFail($id);
-        $pembayaran->status = $request->status;
-        $pembayaran->save();
-
-        // Update Pendaftaran status if payment is valid and it's the registration fee
-        if ($pembayaran->status == 'valid' && $pembayaran->jenis_pembayaran == 'pendaftaran') {
-            $pendaftaran = Pendaftaran::where('user_id', $pembayaran->user_id)->first();
-            if ($pendaftaran) {
-                $pendaftaran->is_payment_uploaded = true;
-                $pendaftaran->save();
-            }
-        }
-
-        return back()->with('success', 'Status pembayaran berhasil diperbarui.');
-    }
+    private const EXPORT_COLUMNS = [
+        'ID Pendaftar', 'Nomor Peserta', 'Nama Lengkap', 'NIK', 'Email', 'WhatsApp',
+        'Kategori', 'Program Studi', 'Gelombang', 'Status Kelulusan PMB', 'Jenis Kelamin',
+        'Status Pembayaran', 'Status Berkas Google Form', 'Tanggal Pendaftaran',
+    ];
 
     public function export(Request $request)
     {
-        $fileName = 'data_pendaftar_' . date('Y-m-d_H-i-s') . '.csv';
+        $fields = collect(config('data-mahasiswa'))->flatMap(fn ($section) => $section['fields'])
+            ->filter(fn ($field) => isset($field['name']))
+            ->mapWithKeys(fn ($field) => [
+                $field['name'] => $field['name'] === 'status_kelulusan' ? 'Status Kelulusan Pendidikan Asal' : $field['label'],
+            ])->all();
 
-        $query = Pendaftaran::with(['user', 'user.biodata']);
+        return response()->download(
+            XlsxExport::create('Data Pendaftar', [...self::EXPORT_COLUMNS, ...array_values($fields)], $this->exportRows($request, array_keys($fields))),
+            'data-pendaftar-lengkap-' . now()->toDateString() . '.xlsx',
+            [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' => 'private, no-store',
+            ],
+        )->deleteFileAfterSend();
+    }
 
-        if ($request->has('prodi') && $request->prodi != '') {
-            $query->where('prodi', $request->prodi);
+    public function exportPdf(Request $request)
+    {
+        return Pdf::loadView('pdf.export-pendaftar', [
+            'columns' => self::EXPORT_COLUMNS,
+            'rows' => $this->exportRows($request),
+        ])->setPaper('a3', 'landscape')->stream('data-awal-pendaftar-' . now()->toDateString() . '.pdf')
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function exportRows(Request $request, array $studentFields = []): iterable
+    {
+        $query = $this->filteredApplicants($request)->with('user.pembayaranPendaftaran');
+
+        if ($studentFields) {
+            $query->with('dataMahasiswa');
         }
-        if ($request->has('status_kelulusan') && $request->status_kelulusan != '') {
-            $query->where('status_kelulusan', $request->status_kelulusan);
-        }
-        if ($request->has('kategori') && $request->kategori != '') {
-            $query->whereHas('user', function($q) use ($request) {
-                $q->where('kategori', $request->kategori);
-            });
-        }
 
-        $pendaftar = $query->get();
+        foreach ($query->lazyById() as $pendaftaran) {
+            $user = $pendaftaran->user;
 
-        $headers = array(
-            "Content-type"        => "text/csv",
-            "Content-Disposition" => "attachment; filename=$fileName",
-            "Pragma"              => "no-cache",
-            "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
-            "Expires"             => "0"
-        );
+            $row = [
+                $pendaftaran->id, $pendaftaran->nomor_peserta, $user->name, $user->nik, $user->email, $user->no_hp,
+                User::KATEGORI_PENDAFTAR[$user->kategori] ?? $user->kategori,
+                $pendaftaran->prodi_label, $pendaftaran->gelombang, $pendaftaran->kelulusan_label,
+                $user->jenis_kelamin_label, $pendaftaran->pembayaran_label,
+                $pendaftaran->berkas_label, $pendaftaran->created_at->format('d-m-Y'),
+            ];
 
-        $columns = [
-            'No Pendaftaran', 'Nama Lengkap', 'NIK', 'Email', 'No HP', 'Kategori',
-            'Prodi', 'Status Kelulusan', 'Tempat Lahir', 'Tanggal Lahir', 
-            'Jenis Kelamin', 'Agama', 'Alamat', 'Jenjang Pendidikan', 
-            'Nama Sekolah', 'Tahun Lulus', 'NISN', 
-            'Nama Ayah', 'Pekerjaan Ayah', 'Nama Ibu', 'Pekerjaan Ibu', 
-            'Nama Wali', 'Pekerjaan Wali'
-        ];
-
-        $callback = function() use($pendaftar, $columns) {
-            $file = fopen('php://output', 'w');
-            fputcsv($file, $columns);
-
-            foreach ($pendaftar as $p) {
-                $row = [
-                    $p->no_pendaftaran,
-                    $p->user->name ?? '-',
-                    $p->user->nik ?? '-',
-                    $p->user->email ?? '-',
-                    $p->user->no_hp ?? '-',
-                    $p->user->kategori ?? 'umum',
-                    strtoupper($p->prodi),
-                    ucfirst(str_replace('_', ' ', $p->status_kelulusan)),
-                    $p->user->biodata->tempat_lahir ?? '-',
-                    $p->user->biodata->tanggal_lahir ?? '-',
-                    $p->user->biodata->jenis_kelamin ?? '-',
-                    $p->user->biodata->agama ?? '-',
-                    $p->user->biodata->alamat ?? '-',
-                    $p->user->biodata->jenjang_pendidikan ?? '-',
-                    $p->user->biodata->nama_sekolah ?? '-',
-                    $p->user->biodata->tahun_lulus ?? '-',
-                    $p->user->biodata->nisn ?? '-',
-                    $p->user->biodata->nama_ayah ?? '-',
-                    $p->user->biodata->pekerjaan_ayah ?? '-',
-                    $p->user->biodata->nama_ibu ?? '-',
-                    $p->user->biodata->pekerjaan_ibu ?? '-',
-                    $p->user->biodata->nama_wali ?? '-',
-                    $p->user->biodata->pekerjaan_wali ?? '-'
-                ];
-
-                fputcsv($file, $row);
+            foreach ($studentFields as $field) {
+                $row[] = $pendaftaran->dataMahasiswa?->getAttribute($field);
             }
 
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+            yield $row;
+        }
     }
 
     public function destroy($id)
     {
-        $pendaftaran = Pendaftaran::with(['user', 'user.dokumens', 'user.pembayarans', 'user.biodata'])->findOrFail($id);
+        $pendaftaran = Pendaftaran::forPeriod(PmbSettings::adminYear())->with(['user.pembayarans'])->findOrFail($id);
         $user = $pendaftaran->user;
 
         if ($user) {
-            // Hapus file fisik dokumen jika ada
-            if ($user->dokumens) {
-                foreach ($user->dokumens as $dokumen) {
-                    if ($dokumen->file_path && file_exists(public_path($dokumen->file_path))) {
-                        @unlink(public_path($dokumen->file_path));
-                    }
-                }
-            }
-
             // Hapus file fisik bukti pembayaran jika ada
             if ($user->pembayarans) {
                 foreach ($user->pembayarans as $pembayaran) {
@@ -272,8 +208,6 @@ class AdminPendaftarController extends Controller
             }
 
             // Hapus relasi pendukung dan akun user
-            $user->biodata()?->delete();
-            $user->dokumens()?->delete();
             $user->pembayarans()?->delete();
             $user->pendaftaran()?->delete();
             $user->delete();

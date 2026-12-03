@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Pembayaran extends Model
@@ -14,6 +15,11 @@ class Pembayaran extends Model
         'status',
         'keterangan'
     ];
+
+    public function scopeForPeriod(Builder $query, int $year): Builder
+    {
+        return $query->whereHas('user.pendaftaran', fn (Builder $registration) => $registration->forPeriod($year));
+    }
 
     public function user()
     {

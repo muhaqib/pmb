@@ -5,13 +5,15 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Pembayaran;
 use App\Models\Pendaftaran;
+use App\Support\PmbSettings;
 use Illuminate\Http\Request;
 
 class AdminPembayaranController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Pembayaran::with(['user', 'user.pendaftaran']);
+        $year = PmbSettings::adminYear();
+        $query = Pembayaran::forPeriod($year)->with(['user', 'user.pendaftaran']);
 
         // Filter status
         if ($request->has('status') && $request->status != '') {
@@ -31,18 +33,18 @@ class AdminPembayaranController extends Controller
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('nik', 'like', "%{$search}%")
                   ->orWhereHas('pendaftaran', function($qp) use ($search) {
-                      $qp->where('no_pendaftaran', 'like', "%{$search}%");
+                      $qp->cariNomorPeserta(trim($search));
                   });
             });
         }
 
-        $pembayarans = $query->latest()->paginate(15);
+        $pembayarans = $query->latest()->paginate(15)->withQueryString();
 
         $stats = [
-            'total' => Pembayaran::count(),
-            'pending' => Pembayaran::where('status', 'pending')->count(),
-            'valid' => Pembayaran::where('status', 'valid')->count(),
-            'ditolak' => Pembayaran::where('status', 'ditolak')->count(),
+            'total' => Pembayaran::forPeriod($year)->count(),
+            'pending' => Pembayaran::forPeriod($year)->where('status', 'pending')->count(),
+            'valid' => Pembayaran::forPeriod($year)->where('status', 'valid')->count(),
+            'ditolak' => Pembayaran::forPeriod($year)->where('status', 'ditolak')->count(),
         ];
 
         return view('admin.pembayaran.index', compact('pembayarans', 'stats'));
@@ -54,7 +56,7 @@ class AdminPembayaranController extends Controller
             'status' => 'required|in:pending,valid,ditolak,belum_bayar'
         ]);
 
-        $pembayaran = Pembayaran::findOrFail($id);
+        $pembayaran = Pembayaran::forPeriod(PmbSettings::adminYear())->findOrFail($id);
         $pembayaran->status = $request->status;
         $pembayaran->save();
 

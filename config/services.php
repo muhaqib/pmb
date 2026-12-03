@@ -35,10 +35,21 @@ return [
         ],
     ],
 
-    'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
-        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI'),
+    'fonnte' => [
+        'token' => env('FONNTE_TOKEN'),
+    ],
+
+    'pmb_google_form' => [
+        'url' => 'https://docs.google.com/forms/d/e/1FAIpQLScTMsYYF2uTwGMZHFaxyhbm8bm6sBg2gUT0ynxMGuUSCMB7fw/viewform',
+        'entries' => json_decode((string) env('PMB_GOOGLE_FORM_ENTRIES', '{}'), true) ?: [],
+    ],
+
+    'siakad' => [
+        'token' => env('SIAKAD_PMB_TOKEN'),
+    ],
+
+    'pmb_selection' => [
+        'schedule' => env('PMB_JADWAL_TES'),
     ],
 
 ];

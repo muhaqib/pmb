@@ -1,206 +1,334 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Akun Baru')
-@section('meta_description', 'Daftar sebagai calon mahasiswa baru STIT Mambaul Hikmah. Mulai perjalanan akademik Anda sekarang.')
+@section('title', 'Pendaftaran Mahasiswa Baru')
+
+@push('styles')
+<style>
+    .pmb-page { min-height: 100vh; padding: 24px 16px; background: #f8f8f5; color: #344054; }
+    .pmb-card { max-width: 800px; margin: 0 auto; overflow: hidden; border-radius: 22px; background: white; box-shadow: 0 16px 42px #102d2318; }
+    .pmb-tracker { --progress: 0%; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; padding: 22px 3% 17px; text-align: center; background: #e6eee8; }
+    .pmb-tracker::before { content: ''; position: absolute; top: 39px; left: 14.75%; right: 14.75%; height: 2px; background: linear-gradient(to right, #16a34a var(--progress), #ced4d9 var(--progress)); }
+    .pmb-tracker li { position: relative; color: #667085; font-size: 13px; font-weight: 700; }
+    .pmb-tracker li span { display: grid; place-items: center; width: 35px; height: 35px; margin: 0 auto 6px; border-radius: 50%; background: #d1d5db; color: #344054; }
+    .pmb-tracker li.done { color: #167942; }
+    .pmb-tracker li.done span { background: #167942; color: white; }
+    .pmb-tracker li[aria-current="step"] { color: #115136; }
+    .pmb-tracker li[aria-current="step"] span { background: #115136; color: white; box-shadow: 0 0 0 4px #bed1c5; }
+    .pmb-progress { height: 4px; background: #c8dcd0; }
+    .pmb-progress span { display: block; height: 100%; background: #115136; }
+    .pmb-heading { padding: 20px 32px; display: flex; align-items: center; gap: 14px; background: #115136; color: white; }
+    .pmb-heading h1 { color: inherit; font-size: clamp(17px, 4vw, 21px); font-weight: 800; }
+    .pmb-heading p { color: #e6eee8; font-size: 14px; }
+    .pmb-content { padding: clamp(16px, 4vw, 32px); }
+    .pmb-content > * + * { margin-top: 24px; }
+    .pmb-note, .pmb-summary, .pmb-terms { border-radius: 12px; padding: 18px 22px; }
+    .pmb-note { background: #e6eee8; color: #153f30; border-left: 5px solid #115136; }
+    .pmb-note ul { list-style: disc; padding-left: 20px; }
+    .pmb-label { display: block; margin-bottom: 7px; text-transform: uppercase; font-size: 14px; font-weight: 800; letter-spacing: .035em; }
+    .pmb-label b { color: #b42318; }
+    .pmb-input { width: 100%; border: 2px solid #dce0e4; border-radius: 12px; min-height: 56px; padding: 12px 16px; background: white; }
+    .pmb-content small { display: block; margin-top: 5px; color: #546174; }
+    .pmb-options, .pmb-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .pmb-option { position: relative; cursor: pointer; }
+    .pmb-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .pmb-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .pmb-option-body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; min-height: 106px; padding: 14px 6px; border: 2px solid #dce0e4; border-radius: 12px; }
+    .pmb-option-body .material-symbols-outlined { margin-bottom: 6px; font-size: 32px; color: #667085; }
+    .pmb-option input:checked + span { border-color: #115136; background: #e6eee8; }
+    .pmb-option input:focus-visible + span, .pmb-card :is(button, a, input, select, summary):focus-visible { outline: 2px solid #167942; outline-offset: 2px; }
+    .pmb-actions { display: flex; gap: 12px; }
+    .pmb-actions button { min-height: 54px; border-radius: 12px; font-weight: 800; padding: 8px 14px; cursor: pointer; line-height: 1.25; }
+    .pmb-next { flex: 1; background: #115136; color: white; }
+    .pmb-next:hover { background: #0c3e29; }
+    .pmb-back { border: 2px solid #dce0e4; }
+    .pmb-summary, .pmb-terms { background: #f6f7f8; border: 2px solid #e0e3e7; }
+    .pmb-summary h2, .pmb-summary dt { font-size: 12px; font-weight: 800; text-transform: uppercase; color: #546174; }
+    .pmb-summary dd { font-weight: 700; overflow-wrap: anywhere; }
+    .pmb-terms summary { cursor: pointer; font-weight: 800; }
+    .pmb-check { display: flex; align-items: flex-start; gap: 10px; }
+    .pmb-check input { margin-top: 4px; width: 17px; height: 17px; flex-shrink: 0; accent-color: #115136; }
+    .pmb-edit { display: block; margin-left: auto; cursor: pointer; }
+    .pmb-link { color: #115136; text-decoration: underline; font-weight: 700; }
+    .pmb-errors, .pmb-message { padding: 12px 18px; background: #fff1f1; color: #9b201a; }
+    @media(max-width: 420px) {
+        .pmb-heading { padding-inline: 16px; }
+        .pmb-tracker li { font-size: 11px; }
+        .pmb-note, .pmb-summary, .pmb-terms { padding-inline: 12px; }
+    }
+</style>
+@endpush
 
 @section('body')
-<div class="min-h-screen flex" style="background: linear-gradient(135deg, #faf8ff 0%, #ededf8 50%, #dbe1ff 100%);">
-    {{-- Left Panel - Branding --}}
-    <div class="hidden lg:flex lg:w-[45%] gradient-primary relative overflow-hidden items-center justify-center p-12">
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-20 right-20 w-[400px] h-[400px] bg-white rounded-full blur-[100px]"></div>
-            <div class="absolute bottom-20 left-20 w-[300px] h-[300px] bg-white rounded-full blur-[80px]"></div>
-        </div>
-        <div class="relative z-10 text-white max-w-md">
-            <div class="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mb-8 border border-white/20">
-                <span class="material-symbols-outlined text-white icon-filled" style="font-size: 32px;">school</span>
-            </div>
-            <h1 class="text-h2 mb-4" style="color:white;">Mulai Perjalanan Akademik Anda</h1>
-            <p class="text-body-md text-white/80 mb-10">Registrasi akun untuk mengakses sistem pendaftaran mahasiswa baru STIT Mambaul Hikmah.</p>
+@php
+    $steps = [
+        ['Data Diri', 'Informasi identitas pendaftar', 'person'],
+        ['Kontak', 'Email dan nomor WhatsApp aktif', 'call'],
+        ['Program Studi', 'Pilih program dan kategori pendaftar', 'school'],
+        ['Konfirmasi', 'Periksa data dan setujui ketentuan', 'task_alt'],
+    ];
+    $genders = ['L' => 'Laki-laki', 'P' => 'Perempuan'];
+    $programs = \App\Models\Pendaftaran::PRODI;
+    $categories = \App\Models\User::KATEGORI_PENDAFTAR;
+    $categoryDetails = [
+        'santri' => ['menu_book', 'Santri aktif di pesantren'],
+        'alumni' => ['school', 'Alumni yang bukan pengurus'],
+        'alumni_pengurus' => ['workspace_premium', 'Alumni yang pernah jadi pengurus'],
+        'umum' => ['group', 'Di luar lingkungan pesantren'],
+        'kerja_sama' => ['link', 'Jalur kerja sama institusional'],
+    ];
+    $initialStep = match (true) {
+        $errors->hasAny(['nama_lengkap', 'nik', 'jenis_kelamin']) => 0,
+        $errors->hasAny(['email', 'no_hp']) => 1,
+        $errors->hasAny(['prodi', 'kategori']) => 2,
+        $errors->any() => 3,
+        default => 0,
+    };
+@endphp
+<main class="pmb-page">
+    <div class="pmb-card">
+        <p class="text-center font-semibold p-3">Pendaftaran {{ $periodYear }}/{{ $periodYear + 1 }}</p>
+        <ol class="pmb-tracker" aria-label="Tahapan pendaftaran">
+            @foreach ($steps as [$label])
+                <li><span aria-hidden="true">{{ $loop->iteration }}</span>{{ $label }}</li>
+            @endforeach
+        </ol>
+        <div class="pmb-progress" aria-hidden="true"><span></span></div>
 
-            {{-- Steps preview --}}
-            <div class="space-y-5">
-                <div class="flex items-start gap-4">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 text-label-md">1</div>
-                    <div>
-                        <p class="text-label-md" style="color: white;">Buat Akun</p>
-                        <p class="text-body-sm text-white/60">Daftarkan email dan data diri Anda</p>
-                    </div>
-                </div>
-                <div class="flex items-start gap-4">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 text-label-md">2</div>
-                    <div>
-                        <p class="text-label-md" style="color: white;">Isi Formulir</p>
-                        <p class="text-body-sm text-white/60">Lengkapi biodata dan pilih program studi</p>
-                    </div>
-                </div>
-                <div class="flex items-start gap-4">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 text-label-md">3</div>
-                    <div>
-                        <p class="text-label-md" style="color: white;">Upload & Bayar</p>
-                        <p class="text-body-sm text-white/60">Upload berkas dan selesaikan pembayaran</p>
-                    </div>
-                </div>
-                <div class="flex items-start gap-4">
-                    <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0 text-label-md">4</div>
-                    <div>
-                        <p class="text-label-md" style="color: white;">Ikuti Seleksi</p>
-                        <p class="text-body-sm text-white/60">Tunggu jadwal tes & lihat pengumuman</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+        @if ($errors->any())
+            <ul class="pmb-errors list-disc list-inside" role="alert">
+                @foreach (array_unique($errors->all()) as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        @endif
 
-    {{-- Right Panel - Registration Form --}}
-    <div class="w-full lg:w-[55%] flex items-center justify-center p-6 overflow-y-auto">
-        <div class="w-full max-w-lg">
-            {{-- Mobile Logo --}}
-            <div class="lg:hidden text-center mb-6">
-                <div class="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center mx-auto mb-3">
-                    <span class="material-symbols-outlined text-white icon-filled" style="font-size: 28px;">school</span>
-                </div>
-                <h1 class="text-h3 text-primary" style="font-size: 18px;">STIT Mambaul Hikmah</h1>
-            </div>
+        <noscript><p class="pmb-message">Aktifkan JavaScript untuk mengisi formulir bertahap.</p></noscript>
 
-            <div class="card rounded-2xl p-8 animate-scale-in" id="register-card">
-                <div class="mb-8">
-                    <h2 class="text-h2 text-on-surface mb-2" style="font-size: 26px;">Buat Akun Baru</h2>
-                    <p class="text-body-sm text-on-surface-variant">Lengkapi data di bawah untuk memulai pendaftaran</p>
-                </div>
-                               
-
-                <a href="{{ route('auth.google') }}" class="btn btn-google w-full btn-lg rounded-xl font-medium flex items-center justify-center gap-3">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24">
-                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                    </svg>
-                    <span>Daftar dengan Google</span>
-                </a>
-
-                 <div class="relative my-6 text-center">
-                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-outline-variant/40"></div></div>
-                    <span class="relative bg-surface px-3 text-body-xs text-on-surface-variant uppercase tracking-wider">atau</span>
-                </div>
-
-                <form action="{{ route('register') }}" method="POST" class="space-y-4" id="register-form">
-                    @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="form-group">
-                            <label for="nama_lengkap" class="form-label">Nama Lengkap</label>
-                            <input type="text" id="nama_lengkap" name="nama_lengkap" class="form-input" placeholder="Masukkan nama lengkap" required>
+        <form id="register-form" method="POST" action="{{ route('register') }}" data-initial-step="{{ $initialStep }}" novalidate>
+            @csrf
+            <input type="hidden" name="period_year" value="{{ $periodYear }}">
+            @foreach ($steps as [$title, $description, $icon])
+                <section data-step="{{ $loop->index }}" {{ $loop->index === $initialStep ? '' : 'hidden' }}>
+                    <header class="pmb-heading">
+                        <span class="material-symbols-outlined" aria-hidden="true">{{ $icon }}</span>
+                        <div>
+                            <h1 tabindex="-1">Langkah {{ $loop->iteration }} — {{ $title }}</h1>
+                            <p>{{ $description }}</p>
                         </div>
-                        <div class="form-group">
-                            <label for="nik" class="form-label">NIK (KTP)</label>
-                            <input type="text" id="nik" name="nik" class="form-input" placeholder="16 digit NIK" maxlength="16" required>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="reg_email" class="form-label">Email</label>
-                        <div class="relative">
-                            <input type="email" id="reg_email" name="email" class="form-input pl-11" placeholder="nama@email.com" required>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-    <label for="no_hp" class="form-label">Nomor HP / WhatsApp</label>
-    
-    <input 
-        type="tel" 
-        id="no_hp" 
-        name="no_hp" 
-        class="form-input w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-        placeholder="08xxxxxxxxxx"
-        value="{{ old('no_hp') }}" 
-        required
-    >
-</div>
-
-                    <div class="form-group">
-                        <label for="kategori" class="form-label">Kategori Pendaftar</label>
-                        <select id="kategori" name="kategori" class="form-input form-select" required>
-                            <option value="">— Pilih Kategori —</option>
-                            <option value="umum">Umum</option>
-                            <option value="santri">Santri</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="prodi" class="form-label">Program Studi Pilihan</label>
-                        <select id="prodi" name="prodi" class="form-input form-select" required>
-                            <option value="">— Pilih Program Studi —</option>
-                            <option value="pai">S1 Pendidikan Agama Islam (PAI)</option>
-                            <option value="pba">S1 Pendidikan Bahasa Arab (PBA)</option>
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="form-group">
-                            <label for="reg_password" class="form-label">Kata Sandi</label>
-                            <div class="relative">
-                                <input type="password" id="reg_password" name="password" class="form-input pr-11" placeholder="Min. 8 karakter" required minlength="8">
-                                <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface transition-colors" onclick="togglePassword(this)">
-                                    <span class="material-symbols-outlined text-xl">visibility_off</span>
-                                </button>
+                    </header>
+                    <div class="pmb-content">
+                        @if ($loop->index === 0)
+                            <aside class="pmb-note">
+                                <strong>Panduan Pengisian</strong>
+                                <ul class="mt-2 space-y-1">
+                                    <li>Lengkapi semua kolom bertanda bintang.</li>
+                                    <li>Gunakan nama sesuai KTP atau ijazah.</li>
+                                    <li>Siapkan email aktif dan nomor WhatsApp untuk menerima Nomor Registrasi.</li>
+                                    <li>Pilih program studi dan kategori sesuai status Anda.</li>
+                                </ul>
+                            </aside>
+                            <div>
+                                <label class="pmb-label" for="nama_lengkap">Nama Lengkap <b>*</b></label>
+                                <input class="pmb-input" id="nama_lengkap" name="nama_lengkap" autocomplete="name" placeholder="Sesuai KTP atau ijazah" value="{{ old('nama_lengkap') }}" maxlength="255" required>
+                                <small>Tuliskan nama lengkap tanpa singkatan.</small>
                             </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="reg_password_confirmation" class="form-label">Konfirmasi Sandi</label>
-                            <div class="relative">
-                                <input type="password" id="reg_password_confirmation" name="password_confirmation" class="form-input pr-11" placeholder="Ulangi kata sandi" required>
-                                <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface transition-colors" onclick="togglePassword(this)">
-                                    <span class="material-symbols-outlined text-xl">visibility_off</span>
-                                </button>
+                            <div>
+                                <label class="pmb-label" for="nik">NIK <b>*</b></label>
+                                <input class="pmb-input" type="text" id="nik" name="nik" inputmode="numeric" pattern="[0-9]{16}"
+                                       minlength="16" maxlength="16" value="{{ old('nik') }}" placeholder="16 digit NIK" aria-describedby="nik-help" required>
+                                <small id="nik-help">Masukkan NIK sesuai KTP atau Kartu Keluarga.</small>
                             </div>
+                            <fieldset>
+                                <legend class="pmb-label">Jenis Kelamin <b>*</b></legend>
+                                <div class="pmb-options">
+                                    @foreach ($genders as $value => $label)
+                                        <label class="pmb-option">
+                                            <input type="radio" name="jenis_kelamin" value="{{ $value }}" @checked(old('jenis_kelamin') === $value) required>
+                                            <span class="pmb-option-body">
+                                                <span class="material-symbols-outlined" aria-hidden="true">{{ $value === 'L' ? 'male' : 'female' }}</span>
+                                                <strong>{{ $label }}</strong>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        @elseif ($loop->index === 1)
+                            <aside class="pmb-note">
+                                <strong>Informasi Penting</strong>
+                                <p class="mt-2">Nomor Registrasi akan dikirim melalui WhatsApp. Gunakan Nomor Registrasi bersama email atau nomor HP untuk masuk.</p>
+                            </aside>
+                            <div>
+                                <label class="pmb-label" for="email">Email Aktif <b>*</b></label>
+                                <input class="pmb-input" type="email" id="email" name="email" autocomplete="email" placeholder="nama@email.com" value="{{ old('email') }}" maxlength="255" required>
+                            </div>
+                            <div>
+                                <label class="pmb-label" for="no_hp">Nomor WhatsApp <b>*</b></label>
+                                <input class="pmb-input" type="tel" id="no_hp" name="no_hp" autocomplete="tel" placeholder="081234567890" value="{{ old('no_hp') }}" maxlength="24" aria-describedby="phone-help" required>
+                                <small id="phone-help">Gunakan nomor Indonesia yang aktif, dengan awalan 08 atau +628.</small>
+                            </div>
+                        @elseif ($loop->index === 2)
+                            <div>
+                                <label class="pmb-label" for="prodi">Program Studi <b>*</b></label>
+                                <select class="pmb-input" id="prodi" name="prodi" required>
+                                    <option value="">— Pilih Program Studi —</option>
+                                    @foreach ($programs as $value => $label)
+                                        <option value="{{ $value }}" @disabled($programAvailability[$value]['full']) @selected(old('prodi') === $value && !$programAvailability[$value]['full'])>{{ $label }}{{ $programAvailability[$value]['full'] ? ' — Kuota penuh' : '' }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <fieldset>
+                                <legend class="pmb-label">Kategori Pendaftar <b>*</b></legend>
+                                <div class="pmb-options">
+                                    @foreach ($categories as $value => $label)
+                                        <label class="pmb-option">
+                                            <input type="radio" name="kategori" value="{{ $value }}" @checked(old('kategori') === $value) required>
+                                            <span class="pmb-option-body">
+                                                <span class="material-symbols-outlined" aria-hidden="true">{{ $categoryDetails[$value][0] }}</span>
+                                                <strong>{{ $label }}</strong>
+                                                <small>{{ $categoryDetails[$value][1] }}</small>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        @else
+                            <div class="pmb-summary">
+                                <h2 class="mb-3">Ringkasan Data Pendaftaran</h2>
+                                <dl>
+                                    @foreach (['nama_lengkap' => 'Nama Lengkap', 'nik' => 'NIK', 'jenis_kelamin' => 'Jenis Kelamin', 'email' => 'Email', 'no_hp' => 'No. WhatsApp', 'prodi' => 'Program Studi', 'kategori' => 'Kategori'] as $name => $label)
+                                        <div><dt>{{ $label }}</dt><dd data-summary="{{ $name }}"></dd></div>
+                                    @endforeach
+                                </dl>
+                            </div>
+                            <button class="pmb-link pmb-edit" type="button" data-go="0">Edit data</button>
+                            <details class="pmb-terms" id="terms-info">
+                                <summary>Syarat &amp; Ketentuan PMB STIT Mambaul Hikmah</summary>
+                                <p class="mt-3">Data pendaftaran digunakan untuk pembuatan akun, komunikasi dengan pendaftar, dan administrasi seleksi. Pendaftar bertanggung jawab atas kebenaran data dan mengikuti tahapan seleksi sesuai petunjuk panitia PMB.</p>
+                            </details>
+                            <label class="pmb-check">
+                                <input type="checkbox" name="terms" value="1" @checked(old('terms')) required>
+                                <span>Saya telah membaca dan menyetujui ketentuan pendaftaran dan penggunaan data di atas.</span>
+                            </label>
+                            <label class="pmb-check">
+                                <input type="checkbox" name="data_accurate" value="1" @checked(old('data_accurate')) required>
+                                <span>Saya menyatakan bahwa data yang saya masukkan benar dan dapat dipertanggungjawabkan.</span>
+                            </label>
+                            <label class="pmb-check">
+                                <input type="checkbox" name="selection_agreement" value="1" @checked(old('selection_agreement')) required>
+                                <span>Saya bersedia mengikuti seluruh tahapan seleksi PMB.</span>
+                            </label>
+                        @endif
+
+                        <div class="pmb-actions">
+                            @unless ($loop->first)
+                                <button type="button" class="pmb-back" data-go="{{ $loop->index - 1 }}">← Kembali</button>
+                            @endunless
+                            @if ($loop->last)
+                                <button type="submit" class="pmb-next">✓ Daftar Sekarang</button>
+                            @else
+                                <button type="button" class="pmb-next" data-next>Lanjut ke {{ $steps[$loop->index + 1][0] }} →</button>
+                            @endif
                         </div>
+                        @if ($loop->last)
+                            <p class="text-center text-sm">Sudah punya akun? <a class="pmb-link" href="{{ route('login') }}">Login di sini</a></p>
+                        @endif
                     </div>
-
-                    <div class="flex items-start gap-2 mt-2">
-                        <input type="checkbox" id="terms" name="terms" class="w-4 h-4 mt-0.5 rounded border-outline-variant text-primary focus:ring-primary/30 accent-primary" required>
-                        <label for="terms" class="text-body-sm text-on-surface-variant cursor-pointer">
-                            Saya menyetujui <a href="#" class="text-primary hover:underline">Syarat & Ketentuan</a> serta <a href="#" class="text-primary hover:underline">Kebijakan Privasi</a>
-                        </label>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary w-full btn-lg mt-2" id="btn-register-submit">
-                        <span class="material-symbols-outlined text-xl">person_add</span>
-                        Daftar Sekarang
-                    </button>
-                </form>
-
-
-                <div class="mt-6 text-center">
-                    <p class="text-body-sm text-on-surface-variant">
-                        Sudah punya akun?
-                        <a href="{{ route('login') }}" class="text-primary text-label-md hover:underline">Masuk di sini</a>
-                    </p>
-                </div>
-            </div>
-
-            <div class="mt-4 text-center">
-                <a href="{{ route('home') }}" class="text-label-sm text-on-surface-variant hover:text-primary transition-colors inline-flex items-center gap-1">
-                    <span class="material-symbols-outlined text-base">arrow_back</span>
-                    Kembali ke Beranda
-                </a>
-            </div>
-        </div>
+                </section>
+            @endforeach
+        </form>
     </div>
-</div>
+    <p class="mt-5 text-center text-sm"><a class="pmb-link" href="{{ route('home') }}">Kembali ke Beranda</a></p>
+</main>
 
+@push('scripts')
 <script>
-function togglePassword(button) {
-    const input = button.closest('.relative').querySelector('input');
-    const icon = button.querySelector('.material-symbols-outlined');
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.textContent = 'visibility';
-    } else {
-        input.type = 'password';
-        icon.textContent = 'visibility_off';
+    const form = document.querySelector('#register-form');
+    const steps = [...form.querySelectorAll('[data-step]')];
+    const tracker = document.querySelector('.pmb-tracker');
+    const progress = document.querySelector('.pmb-progress span');
+    const labels = @json(['jenis_kelamin' => $genders, 'prodi' => $programs, 'kategori' => $categories]);
+    let currentStep = Number(form.dataset.initialStep);
+
+    function showStep(index, focusHeading = true) {
+        currentStep = index;
+        steps.forEach((section, i) => {
+            section.hidden = i !== index;
+            const item = tracker.children[i];
+            item.classList.toggle('done', i < index);
+            item.querySelector('span').textContent = i < index ? '✓' : i + 1;
+            if (i === index) {
+                item.setAttribute('aria-current', 'step');
+            } else {
+                item.removeAttribute('aria-current');
+            }
+        });
+        tracker.style.setProperty('--progress', `${index / (steps.length - 1) * 100}%`);
+        progress.style.width = `${(index + 1) / steps.length * 100}%`;
+
+        if (index === steps.length - 1) {
+            form.querySelectorAll('[data-summary]').forEach((item) => {
+                const field = item.dataset.summary;
+                const value = form.elements[field].value.trim();
+                item.textContent = labels[field]?.[value] ?? (value || '—');
+            });
+        }
+
+        if (focusHeading) {
+            steps[index].querySelector('h1').focus({ preventScroll: true });
+            tracker.scrollIntoView({ block: 'start' });
+        }
     }
-}
+
+    function firstInvalid(section) {
+        const phone = form.elements.no_hp;
+        const number = phone.value.replace(/[\s().-]+/g, '');
+        phone.setCustomValidity(number && !/^(?:0|\+?62)8[0-9]{8,12}$/.test(number)
+            ? 'Masukkan nomor WhatsApp Indonesia yang valid.'
+            : '');
+        return [...section.querySelectorAll('input, select')].find((field) => !field.validity.valid);
+    }
+
+    function continueStep() {
+        const invalid = firstInvalid(steps[currentStep]);
+        if (invalid) {
+            invalid.reportValidity();
+            return;
+        }
+        showStep(currentStep + 1);
+    }
+
+    form.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (button?.hasAttribute('data-next')) {
+            continueStep();
+        } else if (button?.hasAttribute('data-go')) {
+            showStep(Number(button.dataset.go));
+        }
+    });
+
+    form.addEventListener('submit', (event) => {
+        if (currentStep < steps.length - 1) {
+            event.preventDefault();
+            continueStep();
+            return;
+        }
+
+        for (const [index, step] of steps.entries()) {
+            const invalid = firstInvalid(step);
+            if (invalid) {
+                event.preventDefault();
+                showStep(index);
+                invalid.reportValidity();
+                return;
+            }
+        }
+        form.querySelector('button[type="submit"]').disabled = true;
+    });
+
+    window.addEventListener('pageshow', () => {
+        form.querySelector('button[type="submit"]').disabled = false;
+    });
+    showStep(currentStep, false);
 </script>
+@endpush
 @endsection

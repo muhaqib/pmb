@@ -10,6 +10,14 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    public const KATEGORI_PENDAFTAR = [
+        'santri' => 'Santri Aktif',
+        'alumni' => 'Alumni',
+        'alumni_pengurus' => 'Alumni Pengurus',
+        'umum' => 'Masyarakat Umum',
+        'kerja_sama' => 'Kerja Sama',
+    ];
+
     protected $fillable = [
         'name',
         'email',
@@ -18,6 +26,7 @@ class User extends Authenticatable
         'no_hp',
         'role',
         'kategori',
+        'jenis_kelamin',
         'google_id',
     ];
 
@@ -34,19 +43,26 @@ class User extends Authenticatable
         ];
     }
 
+    public function getJenisKelaminLabelAttribute(): ?string
+    {
+        return match ($this->jenis_kelamin) {
+            'L' => 'Laki-laki',
+            'P' => 'Perempuan',
+            default => null,
+        };
+    }
+
     public function pendaftaran()
     {
         return $this->hasOne(Pendaftaran::class);
     }
 
-    public function biodata()
+    public function pembayaranPendaftaran()
     {
-        return $this->hasOne(Biodata::class);
-    }
-
-    public function dokumens()
-    {
-        return $this->hasMany(Dokumen::class);
+        return $this->hasOne(Pembayaran::class)->ofMany(
+            ['created_at' => 'max', 'id' => 'max'],
+            fn ($query) => $query->where('jenis_pembayaran', 'pendaftaran')
+        );
     }
 
     public function pembayarans()

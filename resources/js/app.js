@@ -52,3 +52,45 @@ document.addEventListener('DOMContentLoaded', () => {
         observer.observe(counter);
     });
 });
+
+const sidebarToggle = document.querySelector('#sidebar-toggle');
+const sidebar = document.querySelector('#sidebar');
+const sidebarOverlay = document.querySelector('#sidebar-overlay');
+
+if (sidebarToggle && sidebar && sidebarOverlay) {
+    const desktop = window.matchMedia('(min-width: 768px)');
+
+    function setSidebar(open, restoreFocus = false) {
+        const modal = open && !desktop.matches;
+        sidebar.classList.toggle('-translate-x-full', !modal);
+        sidebarOverlay.classList.toggle('hidden', !modal);
+        sidebar.inert = !modal && !desktop.matches;
+        sidebarToggle.setAttribute('aria-expanded', String(modal));
+        sidebarToggle.setAttribute('aria-label', modal ? 'Tutup menu' : 'Buka menu');
+        document.body.classList.toggle('portal-menu-open', modal);
+
+        if (modal) {
+            sidebar.querySelector('a')?.focus();
+        } else if (restoreFocus && !desktop.matches) {
+            sidebarToggle.focus();
+        }
+    }
+
+    sidebarToggle.addEventListener('click', () => {
+        const open = sidebarToggle.getAttribute('aria-expanded') === 'false';
+        setSidebar(open, !open);
+    });
+    sidebarOverlay.addEventListener('click', () => setSidebar(false, true));
+    sidebar.addEventListener('click', (event) => {
+        if (event.target.closest('a') && !desktop.matches) {
+            setSidebar(false, true);
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && sidebarToggle.getAttribute('aria-expanded') === 'true') {
+            setSidebar(false, true);
+        }
+    });
+    desktop.addEventListener('change', () => setSidebar(false));
+    setSidebar(false);
+}

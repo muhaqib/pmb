@@ -45,7 +45,7 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="data-table">
+                <table class="data-table mobile-card-table">
                     <thead>
                         <tr>
                             <th>Deskripsi</th>
@@ -55,14 +55,14 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td>
+                            <td data-label="Pembayaran">
                                 <div>
                                     <p class="text-label-md text-on-surface">Biaya Pendaftaran</p>
-                                    <p class="text-label-sm text-on-surface-variant">Gelombang {{ Auth::user()->pendaftaran->gelombang ?? '1' }} - {{ date('Y') }}</p>
+                                    <p class="text-label-sm text-on-surface-variant">Gelombang {{ Auth::user()->pendaftaran->gelombang ?? '1' }} - {{ Auth::user()->pendaftaran?->period_year ?? \App\Support\PmbSettings::activeYear() }}</p>
                                 </div>
                             </td>
-                            <td class="text-label-md">Rp 150.000</td>
-                            <td>
+                            <td data-label="Jumlah" class="text-label-md">Rp 150.000</td>
+                            <td data-label="Status">
                                 @php
                                     $pendaftaranBayar = $pembayarans->where('jenis_pembayaran', 'pendaftaran')->first();
                                 @endphp
