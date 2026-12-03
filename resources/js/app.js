@@ -5,6 +5,10 @@
 
 // Intersection Observer for scroll-based animations
 document.addEventListener('DOMContentLoaded', () => {
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
     // Animate elements on scroll
     const animateOnScroll = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
@@ -12,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 entry.target.classList.add('is-visible');
                 entry.target.style.opacity = '1';
                 entry.target.style.transform = 'translateY(0)';
+                animateOnScroll.unobserve(entry.target);
             }
         });
     }, {

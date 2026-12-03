@@ -13,7 +13,7 @@ class User extends Authenticatable
     public const KATEGORI_PENDAFTAR = [
         'santri' => 'Santri Aktif',
         'alumni' => 'Alumni',
-        'alumni_pengurus' => 'Alumni Pengurus',
+        'pengurus' => 'Pengurus',
         'umum' => 'Masyarakat Umum',
         'kerja_sama' => 'Kerja Sama',
     ];

@@ -1,121 +1,75 @@
-@extends('layouts.app')
+@extends('layouts.public')
 
-@section('title', 'Login')
-@section('meta_description', 'Login ke akun PMB STIT Mambaul Hikmah untuk memantau progress pendaftaran Anda.')
+@section('title', 'Login Calon Mahasiswa')
+@section('meta_description', 'Masuk ke akun PMB STIT Mambaul Hikmah untuk melanjutkan pendaftaran.')
 
-@section('body')
-<div class="min-h-screen flex" style="background: linear-gradient(135deg, #faf8ff 0%, #ededf8 50%, #dbe1ff 100%);">
-    {{-- Left Panel - Branding --}}
-    <div class="hidden lg:flex lg:w-1/2 gradient-primary relative overflow-hidden items-center justify-center p-12">
-        <div class="absolute inset-0 opacity-10">
-            <div class="absolute top-20 right-20 w-[400px] h-[400px] bg-white rounded-full blur-[100px]"></div>
-            <div class="absolute bottom-20 left-20 w-[300px] h-[300px] bg-white rounded-full blur-[80px]"></div>
-        </div>
-        <div class="relative z-10 text-center text-white max-w-lg">
-            <div class="w-20 h-20 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mx-auto mb-8 border border-white/20">
-                <span class="material-symbols-outlined text-white icon-filled" style="font-size: 40px;">school</span>
-            </div>
-            <h1 class="text-h1 mb-4" style="color:white;">STIT Mambaul Hikmah</h1>
-            <p class="text-body-lg text-white/80 mb-8">Sistem Informasi Akademik & Penerimaan Mahasiswa Baru</p>
-            <div class="flex justify-center gap-6">
-                <div class="text-center">
-                    <p class="text-h3" style="color:white;">500+</p>
-                    <p class="text-label-sm text-white/60">Mahasiswa</p>
-                </div>
-                <div class="w-px bg-white/20"></div>
-                <div class="text-center">
-                    <p class="text-h3" style="color:white;">2</p>
-                    <p class="text-label-sm text-white/60">Prodi</p>
-                </div>
-                <div class="w-px bg-white/20"></div>
-                <div class="text-center">
-                    <p class="text-h3" style="color:white;">50+</p>
-                    <p class="text-label-sm text-white/60">Dosen</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Right Panel - Login Form --}}
-    <div class="w-full lg:w-1/2 flex items-center justify-center p-6">
-        <div class="w-full max-w-md">
-            {{-- Mobile Logo --}}
-            <div class="lg:hidden text-center mb-8">
-                <div class="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center mx-auto mb-4">
-                    <span class="material-symbols-outlined text-white icon-filled" style="font-size: 32px;">school</span>
-                </div>
-                <h1 class="text-h3 text-primary">STIT Mambaul Hikmah</h1>
+@section('content')
+    <section class="pmb-hero px-4 md:px-10" aria-labelledby="hero-heading">
+        <div class="pmb-hero-inner max-w-[1280px] mx-auto">
+            <div class="pmb-hero-copy">
+                <p class="pmb-eyebrow">Penerimaan Mahasiswa Baru</p>
+                <h1 id="hero-heading">Login <span>Calon Mahasiswa</span></h1>
+                <p class="mt-4 text-body-lg text-white/85">Masuk untuk melanjutkan pendaftaran dan memantau status seleksi Anda.</p>
             </div>
 
-            <div class="card rounded-2xl p-8 animate-scale-in" id="login-card">
-                <div class="text-center mb-8">
-                    <h2 class="text-h2 text-on-surface mb-2" style="font-size: 26px;">Selamat Datang</h2>
-                    <p class="text-body-sm text-on-surface-variant">Masuk ke akun Anda untuk melanjutkan pendaftaran</p>
-                </div>
+            <div class="card pmb-login-card rounded-2xl" id="login-card">
+                <h2 class="pmb-section-title mb-2">Masuk ke akun PMB</h2>
+                <p class="text-body-sm text-on-surface-variant mb-6">Gunakan Nomor Registrasi yang dikirim melalui WhatsApp.</p>
 
                 @if (session('status'))
-                    <p class="mb-5 rounded-xl bg-green-50 p-4 text-sm text-green-900" role="status">{{ session('status') }}</p>
+                    <p class="mb-5 rounded-xl bg-primary-fixed p-4 text-sm text-primary" role="status">{{ session('status') }}</p>
                 @endif
 
-                @if($errors->any())
-                    <div class="alert alert-error mb-6 bg-error/10 border-error/30 text-error p-4 rounded-xl">
-                        <div class="flex items-start gap-2">
-                            <span class="material-symbols-outlined mt-0.5 icon-filled">error</span>
-                            <div>
-                                <ul class="list-disc list-inside text-body-sm">
-                                    @foreach($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
+                @if ($errors->any())
+                    <ul class="alert alert-error mb-5 list-disc list-inside text-body-sm" role="alert">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
                 @endif
-                              
 
-                <form action="{{ route('login') }}" method="POST" class="space-y-5" id="login-form">
+                <form action="{{ route('login') }}" method="POST" class="space-y-4" id="login-form">
                     @csrf
                     <div class="form-group">
                         <label for="identifier" class="form-label">Email atau Nomor HP</label>
-                        <input type="text" id="identifier" name="identifier" class="form-input" value="{{ old('identifier') }}" placeholder="nama@email.com atau 08xxxxxxxxxx" autocomplete="username" required>
+                        <input type="text" id="identifier" name="identifier" class="form-input" value="{{ old('identifier') }}"
+                            placeholder="nama@email.com atau 08xxxxxxxxxx" autocomplete="username" required>
                     </div>
 
                     <div class="form-group">
                         <label for="registration_number" class="form-label">Nomor Registrasi</label>
-                        <input type="password" id="registration_number" name="registration_number" class="form-input" placeholder="Nomor Registrasi dari WhatsApp" autocomplete="current-password" required>
+                        <input type="password" id="registration_number" name="registration_number" class="form-input"
+                            autocomplete="current-password" required>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <input type="checkbox" id="remember" name="remember" class="w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary/30 accent-primary">
-                        <label for="remember" class="text-body-sm text-on-surface-variant cursor-pointer">Ingat saya</label>
-                    </div>
+                    <label class="flex items-center gap-2 text-body-sm text-on-surface-variant">
+                        <input type="checkbox" id="remember" name="remember" class="size-4 accent-primary">
+                        Ingat saya
+                    </label>
 
-                    <button type="submit" class="btn btn-primary w-full btn-lg" id="btn-login-submit">
-                        <span class="material-symbols-outlined text-xl">login</span>
-                        Masuk
-                    </button>
+                    <button type="submit" class="btn btn-primary w-full" id="btn-login-submit">Masuk</button>
                 </form>
 
-                <button type="submit" form="login-form" formaction="{{ route('login.resend') }}" formnovalidate class="mt-4 block mx-auto text-label-sm text-primary hover:underline">
-                    Kirim ulang Nomor Registrasi
-                </button>
+                <details class="mt-4" @if ($errors->has('nama_pendaftar')) open @endif>
+                    <summary class="cursor-pointer text-center text-label-md text-primary hover:underline">
+                        Kirim ulang Nomor Registrasi
+                    </summary>
+                    <form action="{{ route('login.resend') }}" method="POST" class="mt-3 space-y-3">
+                        @csrf
+                        <div class="form-group">
+                            <label for="nama_pendaftar" class="form-label">Nama Pendaftar</label>
+                            <input type="text" id="nama_pendaftar" name="nama_pendaftar" class="form-input"
+                                value="{{ old('nama_pendaftar') }}" autocomplete="name" maxlength="255" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary w-full">Buka WhatsApp</button>
+                    </form>
+                </details>
 
-                <div class="mt-6 text-center">
-                    <p class="text-body-sm text-on-surface-variant">
-                        Belum punya akun?
-                        <a href="{{ route('register') }}" class="text-primary text-label-md hover:underline">Daftar Sekarang</a>
-                    </p>
-                </div>
-            </div>
-
-            <div class="mt-6 text-center">
-                <a href="{{ route('home') }}" class="text-label-sm text-on-surface-variant hover:text-primary transition-colors inline-flex items-center gap-1">
-                    <span class="material-symbols-outlined text-base">arrow_back</span>
-                    Kembali ke Beranda
-                </a>
+                <p class="mt-5 pt-5 border-t border-outline-variant text-center text-body-sm text-on-surface-variant">
+                    Belum punya akun?
+                    <a href="{{ route('register') }}" class="font-semibold text-primary underline">Daftar sekarang</a>
+                </p>
             </div>
         </div>
-    </div>
-</div>
-
+    </section>
 @endsection

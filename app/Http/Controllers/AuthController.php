@@ -47,17 +47,13 @@ class AuthController extends Controller
 
     public function resendRegistrationNumber(Request $request)
     {
-        $data = $request->validate(['identifier' => ['required', 'string', 'max:255']]);
-        $applicants = $this->matchingApplicants($data['identifier']);
+        $data = $request->validate([
+            'nama_pendaftar' => ['required', 'string', 'max:255'],
+        ], [], ['nama_pendaftar' => 'nama pendaftar']);
 
-        if ($applicants->count() === 1) {
-            $this->sendRegistrationNumber($applicants->first());
-        }
+        $message = "assalamualaikum ustadz atas nama : {$data['nama_pendaftar']} ingin meminta Nomor Registrasi Ulang";
 
-        return redirect()->route('login')->withInput($data)->with(
-            'status',
-            'Jika akun dapat ditemukan dan layanan WhatsApp aktif, Nomor Registrasi akan dikirim ke nomor yang terdaftar. Gunakan email untuk kirim ulang jika nomor HP dipakai lebih dari satu pendaftar.'
-        );
+        return redirect()->away('https://wa.me/62882005266580?text=' . rawurlencode($message));
     }
 
     private function matchingApplicants(string $identifier)
@@ -114,7 +110,7 @@ class AuthController extends Controller
                 ->post('https://api.fonnte.com/send', [
                     'target' => $phone,
                     'countryCode' => '0',
-                    'message' => "PMB STIT Mambaul Hikmah\nNomor Registrasi: " . $this->loginNumber($user)
+                    'message' => "PMB STIT Mambaul Hikmah\n\nAtas Nama {$user->name}\n\nMendapatkan Nomor Registrasi: " . $this->loginNumber($user)
                         . "\nGunakan bersama email atau nomor HP untuk masuk. Simpan nomor ini dan jangan bagikan kepada orang lain.",
                 ]);
 
@@ -217,6 +213,7 @@ class AuthController extends Controller
             }
 
             PmbSettings::reserveProdi($data['prodi'], $year);
+            $registrationNumber = $this->newRegistrationNumber($year);
 
             $user = User::create([
                 'name' => $data['nama_lengkap'],
@@ -230,7 +227,7 @@ class AuthController extends Controller
 
             $user->setRelation('pendaftaran', $user->pendaftaran()->create([
                 'period_year' => $year,
-                'no_pendaftaran' => 'PMB-' . $year . '-R' . strtoupper(bin2hex(random_bytes(8))),
+                'no_pendaftaran' => $registrationNumber,
                 'prodi' => $data['prodi'],
                 'gelombang' => (string) ($wave->number ?? 1),
                 'registration_fee' => $wave->fee ?? 150000,
@@ -244,9 +241,28 @@ class AuthController extends Controller
         return redirect()->route('login')->withInput(['identifier' => $user->email])->with(
             'status',
             $sent
-                ? 'Pendaftaran berhasil. Permintaan pengiriman Nomor Registrasi diterima Fonnte. Periksa pesan WhatsApp Anda.'
-                : 'Pendaftaran berhasil. Nomor Registrasi belum dapat dikirim. Gunakan Kirim ulang Nomor Registrasi saat layanan WhatsApp tersedia.'
+                ? 'Pendaftaran berhasil. Permintaan pengiriman Nomor Registrasi diterima. Periksa pesan WhatsApp Anda. Jika anda tidak menerima pesan, silahkan hubungi admin.'
+                : 'Pendaftaran berhasil. Nomor Registrasi belum dapat dikirim. Pilih Kirim ulang Nomor Registrasi untuk menghubungi panitia.'
         );
+    }
+
+    // Called while holding the active-period lock so concurrent sign-ups cannot pick the same number.
+    private function newRegistrationNumber(int $year): string
+    {
+        $prefix = sprintf('PMB%02d', $year % 100);
+        $used = Pendaftaran::where('no_pendaftaran', 'like', $prefix . '____')
+            ->pluck('no_pendaftaran')
+            ->map(fn (string $number) => (int) substr($number, -4))
+            ->all();
+        $available = array_values(array_diff(range(1, 9999), $used));
+
+        if ($available === []) {
+            throw ValidationException::withMessages([
+                'period_year' => 'Nomor Registrasi untuk periode ini sudah habis. Silakan hubungi panitia PMB.',
+            ]);
+        }
+
+        return $prefix . sprintf('%04d', $available[random_int(0, count($available) - 1)]);
     }
 
     public function logout(Request $request)

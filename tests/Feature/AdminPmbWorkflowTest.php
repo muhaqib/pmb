@@ -4,9 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -14,9 +12,8 @@ class AdminPmbWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_token_is_encrypted_and_used_for_whatsapp(): void
+    public function test_admin_can_store_an_encrypted_fonnte_token(): void
     {
-        Http::fake(['https://api.fonnte.com/send' => Http::response(['status' => true])]);
         $admin = User::factory()->create(['role' => 'admin']);
         $applicant = $this->applicant('Pendaftar Token', 'pending');
 
@@ -30,8 +27,6 @@ class AdminPmbWorkflowTest extends TestCase
             ->assertOk()->assertSee('Pengaturan Fonnte')->assertDontSee('local-fonnte-token');
 
         $this->post(route('logout'));
-        $this->post(route('login.resend'), ['identifier' => $applicant->email])->assertRedirect(route('login'));
-        Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'local-fonnte-token'));
         $this->get('/auth/google')->assertNotFound();
     }
 

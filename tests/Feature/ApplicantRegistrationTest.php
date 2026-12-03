@@ -28,13 +28,16 @@ class ApplicantRegistrationTest extends TestCase
 
         $user = User::where('email', 'pendaftar@example.com')->firstOrFail();
         $number = $user->pendaftaran->no_pendaftaran;
-        $this->assertSame('alumni_pengurus', $user->kategori);
+        $prefix = sprintf('PMB%02d', $user->pendaftaran->period_year % 100);
+        $this->assertMatchesRegularExpression('/^' . $prefix . '[0-9]{4}$/', $number);
+        $this->assertSame('pengurus', $user->kategori);
         $this->assertSame('P', $user->jenis_kelamin);
         $this->assertSame('0123456789012345', $user->nik);
         $this->assertGuest();
         Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'test-token')
             && $request['target'] === '6281234567890'
-            && str_contains($request['message'], $number));
+            && $request['message'] === "PMB STIT Mambaul Hikmah\n\nAtas Nama {$user->name}\n\nMendapatkan Nomor Registrasi: {$number}\n"
+                . 'Gunakan bersama email atau nomor HP untuk masuk. Simpan nomor ini dan jangan bagikan kepada orang lain.');
 
         $this->post(route('login'), [
             'identifier' => 'pendaftar@example.com',
@@ -78,6 +81,7 @@ class ApplicantRegistrationTest extends TestCase
 
         $user = User::where('email', 'pendaftar@example.com')->firstOrFail();
         $this->assertSame('2', $user->pendaftaran->gelombang);
+        $this->assertMatchesRegularExpression('/^PMB27[0-9]{4}$/', $user->pendaftaran->no_pendaftaran);
 
         $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Asia/Jakarta'));
         $this->post(route('login'), [
@@ -98,25 +102,29 @@ class ApplicantRegistrationTest extends TestCase
         ]);
     }
 
-    public function test_registration_can_be_retried_on_whatsapp_without_creating_another_account(): void
+    public function test_resend_opens_a_prefilled_whatsapp_message_without_creating_another_account(): void
     {
         config(['services.fonnte.token' => 'test-token']);
         Http::fake([
-            'https://api.fonnte.com/send' => Http::sequence()
-                ->push(['status' => false])
-                ->push(['status' => true]),
+            'https://api.fonnte.com/send' => Http::response(['status' => false]),
         ]);
 
         $this->post(route('register'), $this->registrationData())
             ->assertRedirect(route('login'))
             ->assertSessionHas('status', fn ($message) => str_contains($message, 'belum dapat dikirim'));
 
-        $this->post(route('login.resend'), ['identifier' => 'pendaftar@example.com'])
-            ->assertRedirect(route('login'));
+        $this->from(route('login'))->post(route('login.resend'), ['nama_pendaftar' => ''])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('nama_pendaftar');
+
+        $this->post(route('login.resend'), ['nama_pendaftar' => 'Nur Aini & Putri'])
+            ->assertRedirect('https://wa.me/62882005266580?text=' . rawurlencode(
+                'assalamualaikum ustadz atas nama : Nur Aini & Putri ingin meminta Nomor Registrasi Ulang'
+            ));
 
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('pendaftarans', 1);
-        Http::assertSentCount(2);
+        Http::assertSentCount(1);
     }
 
     public function test_registration_requires_each_confirmation(): void
@@ -130,7 +138,7 @@ class ApplicantRegistrationTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_existing_applicants_can_request_a_private_login_number(): void
+    public function test_existing_applicants_can_use_their_private_login_number(): void
     {
         config(['services.fonnte.token' => 'test-token']);
         Http::fake(['https://api.fonnte.com/send' => Http::response(['status' => true])]);
@@ -147,15 +155,10 @@ class ApplicantRegistrationTest extends TestCase
         ])->assertSessionHasErrors('identifier');
         $this->assertGuest();
 
-        $this->post(route('login.resend'), ['identifier' => $user->email])
-            ->assertRedirect(route('login'));
-
-        $message = Http::recorded()->sole()[0]['message'];
-        preg_match('/Nomor Registrasi: (PMB-[A-F0-9]{16})/', $message, $matches);
-        $this->assertNotEmpty($matches);
+        $number = 'PMB-' . strtoupper(substr(hash_hmac('sha256', 'PMB-2026-001', config('app.key')), 0, 16));
         $this->post(route('login'), [
             'identifier' => $user->email,
-            'registration_number' => $matches[1],
+            'registration_number' => $number,
         ])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->assertSame('PMB-2026-001', $user->pendaftaran->no_pendaftaran);
@@ -303,7 +306,7 @@ class ApplicantRegistrationTest extends TestCase
             'email' => 'pendaftar@example.com',
             'no_hp' => '081234567890',
             'prodi' => 'pai',
-            'kategori' => 'alumni_pengurus',
+            'kategori' => 'pengurus',
             'terms' => '1',
             'data_accurate' => '1',
             'selection_agreement' => '1',

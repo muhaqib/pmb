@@ -4,25 +4,35 @@
 
 @push('styles')
 <style>
-    .pmb-page { min-height: 100vh; padding: 24px 16px; background: #f8f8f5; color: #344054; }
+    .pmb-page { min-height: 100vh; padding: 24px 16px; background: var(--pmb-cream); color: #344054; }
     .pmb-card { max-width: 800px; margin: 0 auto; overflow: hidden; border-radius: 22px; background: white; box-shadow: 0 16px 42px #102d2318; }
-    .pmb-tracker { --progress: 0%; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; padding: 22px 3% 17px; text-align: center; background: #e6eee8; }
-    .pmb-tracker::before { content: ''; position: absolute; top: 39px; left: 14.75%; right: 14.75%; height: 2px; background: linear-gradient(to right, #16a34a var(--progress), #ced4d9 var(--progress)); }
+    .pmb-tracker { --progress: 0%; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; padding: 22px 3% 17px; text-align: center; background: var(--pmb-mist); }
+    .pmb-tracker::before { content: ''; position: absolute; top: 39px; left: 14.75%; right: 14.75%; height: 2px; background: linear-gradient(to right, var(--color-primary) var(--progress), #ced4d9 var(--progress)); }
     .pmb-tracker li { position: relative; color: #667085; font-size: 13px; font-weight: 700; }
     .pmb-tracker li span { display: grid; place-items: center; width: 35px; height: 35px; margin: 0 auto 6px; border-radius: 50%; background: #d1d5db; color: #344054; }
-    .pmb-tracker li.done { color: #167942; }
-    .pmb-tracker li.done span { background: #167942; color: white; }
-    .pmb-tracker li[aria-current="step"] { color: #115136; }
-    .pmb-tracker li[aria-current="step"] span { background: #115136; color: white; box-shadow: 0 0 0 4px #bed1c5; }
-    .pmb-progress { height: 4px; background: #c8dcd0; }
-    .pmb-progress span { display: block; height: 100%; background: #115136; }
-    .pmb-heading { padding: 20px 32px; display: flex; align-items: center; gap: 14px; background: #115136; color: white; }
+    .pmb-tracker li.done { color: var(--color-primary); }
+    .pmb-tracker li.done span { background: var(--color-primary); color: white; }
+    .pmb-tracker li[aria-current="step"] { color: var(--pmb-forest); }
+    .pmb-tracker li[aria-current="step"] span { background: var(--pmb-forest); color: white; box-shadow: 0 0 0 4px var(--pmb-gold); }
+    .pmb-progress { height: 4px; background: var(--pmb-sand); }
+    .pmb-progress span { display: block; height: 100%; background: var(--pmb-gold); transition: width .3s ease; }
+    .pmb-heading { padding: 20px 32px; display: flex; align-items: center; gap: 14px; background: var(--pmb-forest); color: white; }
     .pmb-heading h1 { color: inherit; font-size: clamp(17px, 4vw, 21px); font-weight: 800; }
-    .pmb-heading p { color: #e6eee8; font-size: 14px; }
+    .pmb-heading p { color: var(--pmb-mist); font-size: 14px; }
+    .pmb-register-brand {
+        display: flex; align-items: center; justify-content: center; gap: 12px;
+        padding: 20px 16px; color: var(--pmb-forest); font-weight: 800;
+    }
+    .pmb-register-brand img { width: 38px; height: auto; }
+    .pmb-register-title { margin: 0; padding: 0 12px 16px; text-align: center; font-weight: 700; }
+    .pmb-register-context { margin: -6px 0 16px; text-align: center; color: var(--color-on-surface-variant); }
+    @media (prefers-reduced-motion: no-preference) {
+        .pmb-card, #register-form section:not([hidden]) { animation: pmb-enter .32s ease-out both; }
+    }
     .pmb-content { padding: clamp(16px, 4vw, 32px); }
     .pmb-content > * + * { margin-top: 24px; }
     .pmb-note, .pmb-summary, .pmb-terms { border-radius: 12px; padding: 18px 22px; }
-    .pmb-note { background: #e6eee8; color: #153f30; border-left: 5px solid #115136; }
+    .pmb-note { background: var(--pmb-mist); color: var(--pmb-forest); border-left: 5px solid var(--pmb-forest); }
     .pmb-note ul { list-style: disc; padding-left: 20px; }
     .pmb-label { display: block; margin-bottom: 7px; text-transform: uppercase; font-size: 14px; font-weight: 800; letter-spacing: .035em; }
     .pmb-label b { color: #b42318; }
@@ -34,21 +44,21 @@
     .pmb-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
     .pmb-option-body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; min-height: 106px; padding: 14px 6px; border: 2px solid #dce0e4; border-radius: 12px; }
     .pmb-option-body .material-symbols-outlined { margin-bottom: 6px; font-size: 32px; color: #667085; }
-    .pmb-option input:checked + span { border-color: #115136; background: #e6eee8; }
-    .pmb-option input:focus-visible + span, .pmb-card :is(button, a, input, select, summary):focus-visible { outline: 2px solid #167942; outline-offset: 2px; }
+    .pmb-option input:checked + span { border-color: var(--pmb-forest); background: var(--pmb-mist); }
+    .pmb-option input:focus-visible + span, .pmb-card :is(button, a, input, select, summary):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
     .pmb-actions { display: flex; gap: 12px; }
     .pmb-actions button { min-height: 54px; border-radius: 12px; font-weight: 800; padding: 8px 14px; cursor: pointer; line-height: 1.25; }
-    .pmb-next { flex: 1; background: #115136; color: white; }
-    .pmb-next:hover { background: #0c3e29; }
+    .pmb-next { flex: 1; background: var(--pmb-forest); color: white; }
+    .pmb-next:hover { background: var(--pmb-forest-dark); }
     .pmb-back { border: 2px solid #dce0e4; }
-    .pmb-summary, .pmb-terms { background: #f6f7f8; border: 2px solid #e0e3e7; }
+    .pmb-summary, .pmb-terms { background: var(--pmb-cream); border: 2px solid #e0e3e7; }
     .pmb-summary h2, .pmb-summary dt { font-size: 12px; font-weight: 800; text-transform: uppercase; color: #546174; }
     .pmb-summary dd { font-weight: 700; overflow-wrap: anywhere; }
     .pmb-terms summary { cursor: pointer; font-weight: 800; }
     .pmb-check { display: flex; align-items: flex-start; gap: 10px; }
-    .pmb-check input { margin-top: 4px; width: 17px; height: 17px; flex-shrink: 0; accent-color: #115136; }
+    .pmb-check input { margin-top: 4px; width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--pmb-forest); }
     .pmb-edit { display: block; margin-left: auto; cursor: pointer; }
-    .pmb-link { color: #115136; text-decoration: underline; font-weight: 700; }
+    .pmb-link { color: var(--pmb-forest); text-decoration: underline; font-weight: 700; }
     .pmb-errors, .pmb-message { padding: 12px 18px; background: #fff1f1; color: #9b201a; }
     @media(max-width: 420px) {
         .pmb-heading { padding-inline: 16px; }
@@ -70,11 +80,11 @@
     $programs = \App\Models\Pendaftaran::PRODI;
     $categories = \App\Models\User::KATEGORI_PENDAFTAR;
     $categoryDetails = [
-        'santri' => ['menu_book', 'Santri aktif di pesantren'],
-        'alumni' => ['school', 'Alumni yang bukan pengurus'],
-        'alumni_pengurus' => ['workspace_premium', 'Alumni yang pernah jadi pengurus'],
-        'umum' => ['group', 'Di luar lingkungan pesantren'],
-        'kerja_sama' => ['link', 'Jalur kerja sama institusional'],
+        'santri' => ['menu_book', ' '],
+        'alumni' => ['school', ' '],
+        'pengurus' => ['workspace_premium', ' '],
+        'umum' => ['group', ' '],
+        'kerja_sama' => ['link', ' '],
     ];
     $initialStep = match (true) {
         $errors->hasAny(['nama_lengkap', 'nik', 'jenis_kelamin']) => 0,
@@ -84,15 +94,19 @@
         default => 0,
     };
 @endphp
-<main class="pmb-page">
+<main class="pmb-brand pmb-page">
     <div class="pmb-card">
-        <p class="text-center font-semibold p-3">Pendaftaran {{ $periodYear }}/{{ $periodYear + 1 }}</p>
+        <a class="pmb-register-brand" href="{{ route('home') }}">
+            <img src="{{ asset('img/logostit.png') }}" alt="" width="38" height="38">
+            STIT Mambaul Hikmah
+        </a>
+        <p class="pmb-register-title">Pendaftaran {{ $periodYear }}/{{ $periodYear + 1 }}</p>
         @if ($registrationClosed)
             <p class="pmb-message text-center" role="status">Saat ini tidak ada gelombang pendaftaran yang dibuka.</p>
             <a class="btn btn-secondary" href="{{ route('home') }}#jadwal">Lihat Jadwal PMB</a>
         @else
             @if ($wave)
-                <p class="text-center p-3">Gelombang {{ $wave->number }} · Biaya Rp{{ number_format($wave->fee, 0, ',', '.') }}</p>
+                <p class="pmb-register-context">Gelombang {{ $wave->number }} · Biaya Rp{{ number_format($wave->fee, 0, ',', '.') }}</p>
             @endif
         <ol class="pmb-tracker" aria-label="Tahapan pendaftaran">
             @foreach ($steps as [$label])
