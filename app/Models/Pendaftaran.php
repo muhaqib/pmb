@@ -25,6 +25,7 @@ class Pendaftaran extends Model
         'no_pendaftaran',
         'prodi',
         'gelombang',
+        'registration_fee',
         'is_payment_uploaded',
         'status_kelulusan',
         'status_berkas',
@@ -70,6 +71,13 @@ class Pendaftaran extends Model
     public function getBerkasLabelAttribute(): string
     {
         return self::STATUS_BERKAS[$this->status_berkas] ?? self::STATUS_BERKAS['pending'];
+    }
+
+    public function registrationFee(): int
+    {
+        return (int) ($this->registration_fee
+            ?? PmbSettings::waves($this->period_year)->firstWhere('number', $this->gelombang)?->fee
+            ?? 150000);
     }
 
     public function getPembayaranLabelAttribute(): string

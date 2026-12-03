@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Pendaftaran;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -12,6 +13,18 @@ class PmbSettings
     {
         return (int) DB::table('pmb_settings')->where('name', 'periode_aktif')
             ->when($lock, fn ($query) => $query->lockForUpdate())->value('value');
+    }
+
+    public static function waves(int $year): Collection
+    {
+        return DB::table('pmb_waves')->where('year', $year)->orderBy('number')->get();
+    }
+
+    public static function openWave(Collection $waves): ?object
+    {
+        $today = now('Asia/Jakarta')->toDateString();
+
+        return $waves->first(fn ($wave) => $wave->starts_on <= $today && $wave->ends_on >= $today);
     }
 
     public static function adminYear(): int

@@ -1,6 +1,6 @@
 @extends('layouts.public')
 
-@section('title', 'Penerimaan Mahasiswa Baru')
+@section('title', 'Penerimaan Mahasiswa Baru ' . $periodYear . '/' . ($periodYear + 1))
 @section('meta_description', 'Daftar sebagai mahasiswa baru di STIT Mambaul Hikmah. Wujudkan masa depan gemilang di kampus yang mengintegrasikan keilmuan akademik dan nilai-nilai keislaman.')
 
 @section('content')
@@ -32,7 +32,7 @@
             </p>
 
             <div class="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
-                <a href="{{ route('register') }}" class="btn btn-primary btn-lg" id="btn-hero-register">
+                <a href="{{ $registrationUrl ?? route('register') }}" class="btn btn-primary btn-lg" id="btn-hero-register">
                     Daftar Sekarang
                     <span class="material-symbols-outlined">arrow_forward</span>
                 </a>
@@ -206,69 +206,43 @@
 </section>
 
 {{-- Jadwal Pendaftaran --}}
-<section class="py-20 px-4 md:px-10 bg-surface-low" id="jadwal">
+<section class="py-20 px-4 md:px-10 bg-surface-low" id="jadwal" aria-labelledby="jadwal-heading">
     <div class="max-w-[1280px] mx-auto">
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-6">
-            <div class="animate-fade-in">
-                <span class="chip chip-info mb-4">Timeline</span>
-                <h2 class="text-h2 text-on-surface mb-4">Jadwal Pendaftaran Penting</h2>
-                <p class="text-body-md text-on-surface-variant">Pastikan Anda tidak melewatkan setiap tahapan seleksi masuk.</p>
-            </div>
-            <a href="#" class="text-label-md text-primary flex items-center gap-1 border-b-2 border-primary/20 hover:border-primary transition-all pb-1">
-                Lihat Jadwal Lengkap <span class="material-symbols-outlined text-base">arrow_forward</span>
-            </a>
-        </div>
+        <h2 class="text-h2 text-on-surface mb-8 animate-fade-in" id="jadwal-heading">Jadwal PMB {{ $periodYear }}/{{ $periodYear + 1 }}</h2>
+        @if ($isPreview)
+            <p class="text-body-md text-on-surface-variant mb-5">Pendaftaran periode ini belum diaktifkan.</p>
+        @endif
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
-            {{-- Step 1 --}}
-            <div class="card card-hover rounded-2xl flex flex-col gap-4 relative animate-fade-in" id="schedule-1">
-                <div class="flex justify-between items-start">
-                    <span class="text-h1 text-surface-high" style="font-size: 48px; line-height: 1;">01</span>
-                    <span class="chip chip-success uppercase tracking-wider" style="font-size: 10px;">Berlangsung</span>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            @forelse ($waves as $wave)
+                <div class="card rounded-2xl animate-fade-in">
+                    <h3 class="text-h3 text-on-surface mb-4">Gelombang {{ $wave->number }}</h3>
+                    <dl class="space-y-3 text-body-md">
+                        <div>
+                            <dt class="text-label-md text-on-surface">Pendaftaran</dt>
+                            <dd class="text-on-surface-variant">{{ Carbon\CarbonImmutable::parse($wave->starts_on)->locale('id')->isoFormat('DD MMMM') }} – {{ Carbon\CarbonImmutable::parse($wave->ends_on)->locale('id')->isoFormat('DD MMMM YYYY') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-label-md text-on-surface">Biaya Pendaftaran</dt>
+                            <dd class="text-on-surface-variant">{{ 'Rp' . number_format($wave->fee, 0, ',', '.') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-label-md text-on-surface">Tes Masuk</dt>
+                            <dd class="text-on-surface-variant">{{ Carbon\CarbonImmutable::parse($wave->test_on)->locale('id')->isoFormat('DD MMMM YYYY') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-label-md text-on-surface">Pengumuman Hasil Tes</dt>
+                            <dd class="text-on-surface-variant">{{ Carbon\CarbonImmutable::parse($wave->results_on)->locale('id')->isoFormat('DD MMMM YYYY') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-label-md text-on-surface">Daftar Ulang</dt>
+                            <dd class="text-on-surface-variant">{{ Carbon\CarbonImmutable::parse($wave->reenroll_starts_on)->locale('id')->isoFormat('DD MMMM') }} – {{ Carbon\CarbonImmutable::parse($wave->reenroll_ends_on)->locale('id')->isoFormat('DD MMMM YYYY') }}</dd>
+                        </div>
+                    </dl>
                 </div>
-                <div>
-                    <h4 class="text-label-md text-on-surface mb-1">Gelombang 1</h4>
-                    <p class="text-label-sm text-on-surface-variant">5 Mei  - 30 Juni {{ $periodYear }}</p>
-                </div>
-                <div class="h-1 bg-primary w-full rounded-full"></div>
-            </div>
-
-            {{-- Step 2 --}}
-            <div class="card card-hover rounded-2xl flex flex-col gap-4 animate-fade-in animate-delay-1" id="schedule-2">
-                <div class="flex justify-between items-start">
-                    <span class="text-h1 text-surface-high" style="font-size: 48px; line-height: 1;">02</span>
-                    <span class="chip chip-warning uppercase tracking-wider" style="font-size: 10px;">Segera</span>
-                </div>
-                <div>
-                    <h4 class="text-label-md text-on-surface mb-1">Gelombang 2</h4>
-                    <p class="text-label-sm text-on-surface-variant">1 Juli - 30 Agustus {{ $periodYear }}</p>
-                </div>
-                <div class="h-1 bg-outline-variant w-full rounded-full"></div>
-            </div>
-
-            {{-- Step 3 --}}
-            <div class="card card-hover rounded-2xl flex flex-col gap-4 animate-fade-in animate-delay-2" id="schedule-3">
-                <div class="flex justify-between items-start">
-                    <span class="text-h1 text-surface-high" style="font-size: 48px; line-height: 1;">03</span>
-                </div>
-                <div>
-                    <h4 class="text-label-md text-on-surface mb-1">Tes Seleksi </h4>
-                    <p class="text-label-sm text-on-surface-variant"> - </p>
-                </div>
-                <div class="h-1 bg-outline-variant w-full rounded-full"></div>
-            </div>
-
-            {{-- Step 4 --}}
-            <div class="card card-hover rounded-2xl flex flex-col gap-4 animate-fade-in animate-delay-3" id="schedule-4">
-                <div class="flex justify-between items-start">
-                    <span class="text-h1 text-surface-high" style="font-size: 48px; line-height: 1;">04</span>
-                </div>
-                <div>
-                    <h4 class="text-label-md text-on-surface mb-1">Pengumuman & Registrasi</h4>
-                    <p class="text-label-sm text-on-surface-variant">-</p>
-                </div>
-                <div class="h-1 bg-outline-variant w-full rounded-full"></div>
-            </div>
+            @empty
+                <p class="text-body-md text-on-surface-variant md:col-span-3">Jadwal gelombang belum diumumkan.</p>
+            @endforelse
         </div>
     </div>
 </section>
@@ -330,7 +304,7 @@
                 </button>
                 <div class="faq-content hidden px-5 pb-5 border-t border-outline-variant/50">
                     <p class="text-body-sm text-on-surface-variant pt-4">
-                        Biaya pendaftaran sangat terjangkau. Untuk informasi rinci mengenai biaya pendaftaran dan SPP per semester, silahkan hubungi panitia PMB atau kunjungi halaman informasi biaya di website kami.
+                        Biaya pendaftaran tercantum di <a href="#jadwal" class="text-primary underline">jadwal setiap gelombang</a>. Untuk informasi SPP per semester, silakan hubungi panitia PMB.
                     </p>
                 </div>
             </div>
@@ -362,7 +336,7 @@
         <h2 class="text-h2 mb-4" style="color: white;">Siap Memulai Perjalanan Akademik Anda?</h2>
         <p class="text-body-lg text-white/80 mb-8 max-w-xl mx-auto">Daftarkan diri Anda sekarang dan jadilah bagian dari generasi unggul STIT Mambaul Hikmah.</p>
         <div class="flex flex-col sm:flex-row gap-4 justify-center">
-            <a href="{{ route('register') }}" class="btn btn-lg bg-white text-primary hover:bg-[#f0f9f4] transition-colors elevation-2" id="btn-cta-register">
+            <a href="{{ $registrationUrl ?? route('register') }}" class="btn btn-lg bg-white text-primary hover:bg-[#f0f9f4] transition-colors elevation-2" id="btn-cta-register">
                 Mulai Pendaftaran
                 <span class="material-symbols-outlined">arrow_forward</span>
             </a>

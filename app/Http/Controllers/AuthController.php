@@ -160,13 +160,23 @@ class AuthController extends Controller
     {
         $year = PmbSettings::activeYear();
 
-        return view('auth.register', ['programAvailability' => PmbSettings::prodi($year), 'periodYear' => $year]);
+        $waves = PmbSettings::waves($year);
+
+        $wave = PmbSettings::openWave($waves);
+
+        return view('auth.register', [
+            'programAvailability' => PmbSettings::prodi($year),
+            'periodYear' => $year,
+            'wave' => $wave,
+            'registrationClosed' => $waves->isNotEmpty() && !$wave,
+        ]);
     }
 
     public function register(Request $request)
     {
         $data = $request->validate([
             'period_year' => ['sometimes', 'required', 'integer'],
+            'wave_number' => ['sometimes', 'required', 'integer'],
             'nama_lengkap' => ['required', 'string', 'max:255'],
             'nik' => ['bail', 'required', 'string', 'regex:/^[0-9]{16}$/D', 'unique:users,nik'],
             'jenis_kelamin' => ['required', 'in:L,P'],
@@ -197,6 +207,15 @@ class AuthController extends Controller
                 ]);
             }
 
+            $waves = PmbSettings::waves($year);
+            $wave = PmbSettings::openWave($waves);
+            if ($waves->isNotEmpty() && !$wave) {
+                throw ValidationException::withMessages(['wave_number' => 'Saat ini tidak ada gelombang pendaftaran yang dibuka.']);
+            }
+            if (isset($data['wave_number']) && (int) $data['wave_number'] !== (int) ($wave->number ?? 1)) {
+                throw ValidationException::withMessages(['wave_number' => 'Gelombang pendaftaran sudah berubah. Periksa jadwal dan kirim kembali.']);
+            }
+
             PmbSettings::reserveProdi($data['prodi'], $year);
 
             $user = User::create([
@@ -213,7 +232,8 @@ class AuthController extends Controller
                 'period_year' => $year,
                 'no_pendaftaran' => 'PMB-' . $year . '-R' . strtoupper(bin2hex(random_bytes(8))),
                 'prodi' => $data['prodi'],
-                'gelombang' => '1',
+                'gelombang' => (string) ($wave->number ?? 1),
+                'registration_fee' => $wave->fee ?? 150000,
             ]));
 
             return $user;

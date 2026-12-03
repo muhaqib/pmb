@@ -499,8 +499,8 @@
                 </div>
                 <div class="bank-info-body">
                     <div class="info-row">
-                        <span class="info-label">Biaya Pendaftaran</span>
-                        <span class="info-value amount">Rp 150.000</span>
+                        <span class="info-label">Biaya Pendaftaran · Gelombang {{ $pendaftaran->gelombang }}</span>
+                        <span class="info-value amount">Rp{{ number_format((float) $fee, 0, ',', '.') }}</span>
                     </div>
                     <div class="info-row">
                         <span class="info-label">Bank Tujuan</span>

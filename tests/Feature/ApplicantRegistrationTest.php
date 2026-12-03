@@ -5,7 +5,10 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ApplicantRegistrationTest extends TestCase
@@ -46,6 +49,53 @@ class ApplicantRegistrationTest extends TestCase
         ])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->get(route('dashboard'))->assertRedirect(route('pembayaran.awal'));
+    }
+
+    public function test_first_payment_uses_the_fee_of_the_wave_assigned_at_registration(): void
+    {
+        $this->withoutVite();
+        Http::fake();
+        Storage::fake('public');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->post(route('admin.periode.activate', 2027))
+            ->assertRedirect(route('admin.periode.index'));
+        $this->post(route('logout'));
+
+        $this->travelTo(Carbon::parse('2026-12-31 23:59:59', 'Asia/Jakarta'));
+        $this->get(route('register'))->assertOk()->assertSee('tidak ada gelombang');
+        $this->post(route('register'), $this->registrationData())->assertSessionHasErrors('wave_number');
+
+        $this->travelTo(Carbon::parse('2027-04-01 00:00:00', 'Asia/Jakarta'));
+        $this->get(route('home'))->assertOk()->assertSee('23 Juni 2027')->assertSee('Rp200.000');
+        $this->get(route('register'))->assertOk()->assertSee('Gelombang 2');
+        $this->post(route('register'), [
+            ...$this->registrationData(),
+            'period_year' => 2027,
+            'wave_number' => 2,
+        ])->assertRedirect(route('login'));
+
+        $user = User::where('email', 'pendaftar@example.com')->firstOrFail();
+        $this->assertSame('2', $user->pendaftaran->gelombang);
+
+        $this->travelTo(Carbon::parse('2027-07-01 00:00:00', 'Asia/Jakarta'));
+        $this->post(route('login'), [
+            'identifier' => $user->email,
+            'registration_number' => $user->pendaftaran->no_pendaftaran,
+        ])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertRedirect(route('pembayaran.awal'));
+        $this->get(route('pembayaran.awal'))->assertOk()->assertSee('Gelombang 2')->assertSee('Rp200.000');
+        $this->post(route('pembayaran.awal.upload'), [
+            'file' => UploadedFile::fake()->create('bukti.pdf', 50, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('pembayarans', [
+            'user_id' => $user->id,
+            'jenis_pembayaran' => 'pendaftaran',
+            'jumlah' => 200000,
+            'status' => 'pending',
+        ]);
     }
 
     public function test_registration_can_be_retried_on_whatsapp_without_creating_another_account(): void

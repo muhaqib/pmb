@@ -61,11 +61,9 @@
                                     <p class="text-label-sm text-on-surface-variant">Gelombang {{ Auth::user()->pendaftaran->gelombang ?? '1' }} - {{ Auth::user()->pendaftaran?->period_year ?? \App\Support\PmbSettings::activeYear() }}</p>
                                 </div>
                             </td>
-                            <td data-label="Jumlah" class="text-label-md">Rp 150.000</td>
+                            @php($pendaftaranBayar = $user->pembayaranPendaftaran)
+                            <td data-label="Jumlah" class="text-label-md">Rp{{ number_format((float) ($pendaftaranBayar?->jumlah ?? $user->pendaftaran?->registrationFee() ?? 150000), 0, ',', '.') }}</td>
                             <td data-label="Status">
-                                @php
-                                    $pendaftaranBayar = $pembayarans->where('jenis_pembayaran', 'pendaftaran')->first();
-                                @endphp
                                 @if($pendaftaranBayar)
                                     @if($pendaftaranBayar->status === 'valid')
                                         <span class="chip chip-success">Lunas</span>

@@ -87,6 +87,13 @@
 <main class="pmb-page">
     <div class="pmb-card">
         <p class="text-center font-semibold p-3">Pendaftaran {{ $periodYear }}/{{ $periodYear + 1 }}</p>
+        @if ($registrationClosed)
+            <p class="pmb-message text-center" role="status">Saat ini tidak ada gelombang pendaftaran yang dibuka.</p>
+            <a class="btn btn-secondary" href="{{ route('home') }}#jadwal">Lihat Jadwal PMB</a>
+        @else
+            @if ($wave)
+                <p class="text-center p-3">Gelombang {{ $wave->number }} · Biaya Rp{{ number_format($wave->fee, 0, ',', '.') }}</p>
+            @endif
         <ol class="pmb-tracker" aria-label="Tahapan pendaftaran">
             @foreach ($steps as [$label])
                 <li><span aria-hidden="true">{{ $loop->iteration }}</span>{{ $label }}</li>
@@ -107,6 +114,7 @@
         <form id="register-form" method="POST" action="{{ route('register') }}" data-initial-step="{{ $initialStep }}" novalidate>
             @csrf
             <input type="hidden" name="period_year" value="{{ $periodYear }}">
+            <input type="hidden" name="wave_number" value="{{ $wave->number ?? 1 }}">
             @foreach ($steps as [$title, $description, $icon])
                 <section data-step="{{ $loop->index }}" {{ $loop->index === $initialStep ? '' : 'hidden' }}>
                     <header class="pmb-heading">
@@ -236,10 +244,12 @@
                 </section>
             @endforeach
         </form>
+        @endif
     </div>
     <p class="mt-5 text-center text-sm"><a class="pmb-link" href="{{ route('home') }}">Kembali ke Beranda</a></p>
 </main>
 
+@unless ($registrationClosed)
 @push('scripts')
 <script>
     const form = document.querySelector('#register-form');
@@ -331,4 +341,5 @@
     showStep(currentStep, false);
 </script>
 @endpush
+@endunless
 @endsection

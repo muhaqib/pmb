@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Support\PmbSettings;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PendaftaranBerkasController;
 use App\Http\Controllers\User\DashboardController;
@@ -10,7 +11,6 @@ use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminPendaftarController;
 use App\Http\Controllers\Admin\AdminSiakadController;
 use App\Http\Controllers\Admin\AdminPeriodeController;
-use App\Support\PmbSettings;
 use App\Http\Controllers\Admin\AdminPembayaranController;
 
 /*
@@ -21,7 +21,24 @@ use App\Http\Controllers\Admin\AdminPembayaranController;
 
 // Public Routes
 Route::get('/', function () {
-    return view('home', ['periodYear' => PmbSettings::activeYear()]);
+    $activeYear = PmbSettings::activeYear();
+    $year = $activeYear;
+    $waves = PmbSettings::waves($year);
+
+    if ($year < 2027 && $waves->isEmpty()) {
+        $publishedWaves = PmbSettings::waves(2027);
+        if ($publishedWaves->isNotEmpty()) {
+            $year = 2027;
+            $waves = $publishedWaves;
+        }
+    }
+
+    return view('home', [
+        'periodYear' => $year,
+        'waves' => $waves,
+        'registrationUrl' => $year === $activeYear ? route('register') : '#jadwal',
+        'isPreview' => $year !== $activeYear,
+    ]);
 })->name('home');
 
 // Auth Routes
@@ -73,6 +90,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/periode', [AdminPeriodeController::class, 'index'])->name('periode.index');
     Route::post('/periode', [AdminPeriodeController::class, 'store'])->name('periode.store');
     Route::post('/periode/aktif', [AdminPeriodeController::class, 'viewActive'])->name('periode.active');
+    Route::post('/periode/{year}/aktifkan', [AdminPeriodeController::class, 'activate'])
+        ->whereNumber('year')->name('periode.activate');
+    Route::put('/periode/{year}/gelombang', [AdminPeriodeController::class, 'saveWave'])
+        ->whereNumber('year')->name('periode.waves.save');
     Route::post('/periode/{year}/arsip', [AdminPeriodeController::class, 'viewPeriod'])
         ->whereNumber('year')->name('periode.archive');
     Route::get('/sinkronisasi', [AdminSiakadController::class, 'index'])->name('siakad.index');

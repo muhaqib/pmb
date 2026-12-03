@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Support\PmbSettings;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -74,38 +75,26 @@ class DashboardController extends Controller
 
     public function uploadPembayaran(Request $request)
     {
-        $request->validate([
-            'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
-        ]);
-
-        $user = Auth::user();
-        $file = $request->file('file');
-        
-        $fileName = 'pembayaran_' . $user->id . '_' . time() . '.' . $file->extension();
-        $path = $file->storeAs('pembayaran', $fileName, 'public');
-
-        $user->pembayarans()->updateOrCreate(
-            ['jenis_pembayaran' => 'pendaftaran'],
-            [
-                'jumlah' => 150000,
-                'bukti_path' => 'storage/pembayaran/' . $fileName,
-                'status' => 'pending'
-            ]
-        );
-
-        return back()->with('success', 'Bukti pembayaran berhasil diunggah dan sedang diverifikasi.');
+        return $this->uploadPembayaranAwal($request);
     }
 
     public function pembayaranAwal()
     {
         $user = Auth::user();
+        $pendaftaran = $user->pendaftaran()->firstOrFail();
         $pembayaran = $user->pembayaranPendaftaran;
 
-        if ($pembayaran && $pembayaran->status === 'valid') {
+        if ($pembayaran?->status === 'valid') {
             return redirect()->route('dashboard');
         }
 
-        return view('dashboard.pembayaran_awal', ['user' => $user, 'pembayaran' => $pembayaran, 'schedule' => PmbSettings::schedule($user->pendaftaran?->period_year)]);
+        return view('dashboard.pembayaran_awal', [
+            'user' => $user,
+            'pembayaran' => $pembayaran,
+            'pendaftaran' => $pendaftaran,
+            'fee' => $pembayaran?->jumlah ?? $pendaftaran->registrationFee(),
+            'schedule' => PmbSettings::schedule($pendaftaran->period_year),
+        ]);
     }
 
     public function uploadPembayaranAwal(Request $request)
@@ -114,24 +103,36 @@ class DashboardController extends Controller
             'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
 
-        $user = Auth::user();
-        $file = $request->file('file');
-        
-        $fileName = 'pembayaran_' . $user->id . '_' . time() . '.' . $file->extension();
-        $path = $file->storeAs('pembayaran', $fileName, 'public');
+        $user = $request->user();
 
-        $user->pembayarans()->updateOrCreate(
-            ['jenis_pembayaran' => 'pendaftaran'],
-            [
-                'jumlah' => 150000,
-                'bukti_path' => 'storage/pembayaran/' . $fileName,
-                'status' => 'pending'
-            ]
-        );
+        return DB::transaction(function () use ($request, $user) {
+            $pendaftaran = $user->pendaftaran()->lockForUpdate()->firstOrFail();
+            $payment = $user->pembayaranPendaftaran()->lockForUpdate()->first();
+            if ($payment?->status === 'valid') {
+                return redirect()->route('dashboard');
+            }
 
-        $user->pendaftaran()->update(['is_payment_uploaded' => true]);
+            $path = $request->file('file')->store('pembayaran', 'public');
+            if (!$path) {
+                return back()->withErrors(['file' => 'Bukti pembayaran gagal disimpan. Silakan coba kembali.']);
+            }
 
-        return back()->with('success', 'Bukti pembayaran berhasil diunggah dan sedang diverifikasi.');
+            $data = [
+                'jumlah' => $payment?->jumlah ?? $pendaftaran->registrationFee(),
+                'bukti_path' => 'storage/' . $path,
+                'status' => 'pending',
+            ];
+
+            if ($payment) {
+                $payment->update($data);
+            } else {
+                $user->pembayarans()->create(['jenis_pembayaran' => 'pendaftaran', ...$data]);
+            }
+
+            $pendaftaran->update(['is_payment_uploaded' => true]);
+
+            return back()->with('success', 'Bukti pembayaran berhasil diunggah dan sedang diverifikasi.');
+        });
     }
 
     public function pengumuman()

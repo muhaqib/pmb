@@ -25,7 +25,7 @@
             <a href="{{ route('login') }}" class="btn btn-secondary btn-sm" id="btn-login-header">
                 Login
             </a>
-            <a href="{{ route('register') }}" class="btn btn-primary btn-sm" id="btn-register-header">
+            <a href="{{ $registrationUrl ?? route('register') }}" class="btn btn-primary btn-sm" id="btn-register-header">
                 Daftar
                 <span class="material-symbols-outlined text-base">arrow_forward</span>
             </a>
@@ -63,7 +63,7 @@
         </nav>
         <div class="mt-auto flex flex-col gap-3">
             <a href="{{ route('login') }}" class="btn btn-secondary w-full">Login</a>
-            <a href="{{ route('register') }}" class="btn btn-primary w-full">Daftar Sekarang</a>
+            <a href="{{ $registrationUrl ?? route('register') }}" class="btn btn-primary w-full">Daftar Sekarang</a>
         </div>
     </div>
 </div>
